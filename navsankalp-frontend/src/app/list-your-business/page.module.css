@@ -1,0 +1,326 @@
+.page { max-width: 700px; margin: 0 auto; padding: 20px 20px 60px; }
+
+/* Hero */
+.hero { text-align: center; padding: 32px 20px 20px; }
+.heroBadge {
+  display: inline-block;
+  background: var(--orange);
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 14px;
+  border-radius: 20px;
+  margin-bottom: 12px;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+.heroTitle { font-size: 26px; font-weight: 900; color: var(--navy); margin-bottom: 8px; line-height: 1.2; }
+.heroSub { font-size: 14px; color: var(--muted); max-width: 480px; margin: 0 auto; }
+
+/* Stepper */
+.stepper {
+  display: flex; align-items: flex-start; justify-content: center;
+  gap: 0; margin: 24px 0 20px; position: relative;
+}
+.stepWrap { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; flex: 1; }
+.stepCircle {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 800; border: 2.5px solid var(--border);
+  background: white; z-index: 1; transition: all .3s;
+}
+.stepActive  { border-color: var(--orange); background: var(--orange); color: white; box-shadow: 0 0 0 4px rgba(232,118,58,.15); }
+.stepDone    { border-color: #16a34a; background: #16a34a; color: white; }
+.stepPending { border-color: var(--border); background: white; color: var(--muted); }
+.stepLabel   { font-size: 10px; font-weight: 700; color: var(--muted); text-align: center; }
+.stepLine {
+  position: absolute; top: 20px; left: 55%; right: -55%;
+  height: 2px; background: var(--border); z-index: 0;
+}
+.stepLineDone { background: #16a34a; }
+
+/* Card */
+.card {
+  background: white; border-radius: 18px;
+  border: 1px solid var(--border); padding: 28px 28px;
+  box-shadow: 0 4px 24px rgba(27,58,107,.07);
+}
+.cardTitle { font-size: 20px; font-weight: 800; color: var(--navy); margin-bottom: 4px; }
+.cardSub   { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+
+/* Form */
+.fg { margin-bottom: 14px; }
+.label {
+  display: block; font-size: 11px; font-weight: 700;
+  color: var(--navy); margin-bottom: 5px;
+}
+.hint { font-weight: 400; color: var(--muted); }
+.input {
+  width: 100%; border: 1.5px solid var(--border); border-radius: 9px;
+  padding: 10px 14px; font-size: 13px; font-family: inherit; outline: none;
+  transition: border-color .2s; box-sizing: border-box;
+}
+.input:focus { border-color: var(--orange); }
+.phoneRow { display: flex; }
+.code {
+  background: var(--light); border: 1.5px solid var(--border);
+  border-radius: 9px 0 0 9px; padding: 10px 12px;
+  font-size: 13px; font-weight: 700; color: var(--navy); flex-shrink: 0;
+}
+.frow  { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.frow3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+@media (max-width: 520px) {
+  .frow, .frow3 { grid-template-columns: 1fr; }
+}
+
+/* Buttons */
+.btnPrimary {
+  width: 100%; background: var(--orange); color: white; border: none;
+  padding: 14px; border-radius: 10px; font-size: 14px; font-weight: 700;
+  cursor: pointer; font-family: inherit; transition: background .2s;
+  margin-top: 10px;
+}
+.btnPrimary:hover { background: var(--orange2); }
+.btnPrimary:disabled { opacity: .6; cursor: not-allowed; }
+.btnBack {
+  display: block; margin: 10px auto 0; background: none; border: none;
+  color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer;
+  font-family: inherit; text-align: center; padding: 8px;
+}
+.btnPay { font-size: 16px; padding: 16px; margin-top: 20px; }
+.navRow { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px; }
+.navRow .btnPrimary { width: auto; flex: 1; margin: 0; }
+.navRow .btnBack    { margin: 0; }
+
+.loginNote { font-size: 12px; color: var(--muted); text-align: center; margin-top: 10px; }
+
+/* Value props */
+.valueProps { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+.valueProp  {
+  display: flex; align-items: center; gap: 12px;
+  font-size: 13px; color: var(--navy); padding: 10px 14px;
+  background: #f8fafc; border-radius: 10px;
+}
+.valuePropIcon { font-size: 20px; flex-shrink: 0; }
+
+/* Plan cards */
+.planGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.planCard {
+  border: 2px solid var(--border); border-radius: 14px; padding: 20px 18px;
+  cursor: pointer; position: relative; transition: all .2s;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.planCard:hover { border-color: var(--orange); box-shadow: 0 4px 16px rgba(232,118,58,.12); }
+.planCardSelected { border-color: var(--orange); background: #fff8f4; box-shadow: 0 4px 20px rgba(232,118,58,.2); }
+.planBadge {
+  position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+  background: var(--orange); color: white; font-size: 10px; font-weight: 800;
+  padding: 3px 12px; border-radius: 20px; white-space: nowrap;
+}
+.planName     { font-size: 16px; font-weight: 800; color: var(--navy); }
+.planTagline  { font-size: 12px; color: var(--muted); }
+.planPricing  { display: flex; align-items: baseline; gap: 8px; }
+.planOriginal { font-size: 13px; color: var(--muted); text-decoration: line-through; }
+.planPrice    { font-size: 26px; font-weight: 900; color: var(--orange); }
+.planSavings  { font-size: 11px; font-weight: 700; color: #16a34a; background: #dcfce7; padding: 3px 10px; border-radius: 20px; width: fit-content; }
+.planFeatures { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 5px; }
+.planFeatures li { font-size: 12px; color: var(--navy); display: flex; gap: 6px; }
+.planCheck { color: #16a34a; font-weight: 800; }
+.planSelectBtn {
+  margin-top: 8px; padding: 9px 0; border-radius: 8px; font-size: 12px; font-weight: 700;
+  text-align: center; border: 2px solid var(--border); color: var(--muted);
+  transition: all .2s;
+}
+.planSelectBtnActive { border-color: var(--orange); background: var(--orange); color: white; }
+
+/* Coupon */
+.couponRow { display: flex; gap: 8px; margin-bottom: 8px; }
+.couponInput {
+  flex: 1; border: 1.5px solid var(--border); border-radius: 9px;
+  padding: 10px 14px; font-size: 13px; font-family: inherit; outline: none;
+  transition: border-color .2s; letter-spacing: 1px;
+}
+.couponInput:focus { border-color: var(--orange); }
+.couponBtn {
+  background: var(--navy); color: white; border: none; padding: 10px 20px;
+  border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer;
+  font-family: inherit; white-space: nowrap;
+}
+.couponBtn:disabled { opacity: .6; cursor: not-allowed; }
+.couponSuccess {
+  background: #dcfce7; border: 1px solid #86efac; border-radius: 9px;
+  padding: 10px 14px; font-size: 13px; color: #15803d; font-weight: 600;
+  margin-bottom: 12px;
+}
+.summaryRow {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 16px; background: #f8fafc; border-radius: 10px; margin-bottom: 10px;
+  font-size: 14px;
+}
+
+/* Divider */
+.divider { height: 1px; background: var(--border); margin: 20px 0; }
+.secSubHead { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 12px; }
+
+/* Hours */
+.hoursPresets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.presetBtn {
+  background: #f1f5f9; border: 1.5px solid #e2e8f0; color: var(--navy);
+  font-size: 11px; font-weight: 700; padding: 6px 14px; border-radius: 20px;
+  cursor: pointer; font-family: inherit; transition: all .15s;
+}
+.presetBtn:hover { background: #e8f0fe; border-color: var(--navy); }
+.presetBtnRed { background: #fff1f1; border-color: #fecaca; color: #dc2626; }
+.presetBtnRed:hover { background: #fee2e2; border-color: #f87171; }
+
+.customPreset {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: #f8fafc; border: 1.5px solid #e2e8f0;
+  border-radius: 10px; padding: 8px 12px; margin-bottom: 10px;
+}
+.customPresetLabel { font-size: 11px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+.customApplyBtn {
+  background: var(--navy); color: white;
+  font-size: 11px; font-weight: 700; padding: 5px 14px;
+  border-radius: 20px; border: none; cursor: pointer; font-family: inherit;
+  margin-left: auto; white-space: nowrap; transition: background .15s;
+}
+.customApplyBtn:hover { background: #1e4a8a; }
+
+.hoursGrid { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.hourRow {
+  display: flex; align-items: center; gap: 10px;
+  background: #f8fafc; border-radius: 9px; padding: 8px 12px; border: 1px solid var(--border);
+}
+.hourRowClosed { background: #fef2f2; border-color: #fecaca; opacity: 0.8; }
+.dayLabel  { width: 34px; font-size: 12px; font-weight: 700; color: var(--navy); flex-shrink: 0; }
+.slotsWrap { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.timeRange { display: flex; align-items: center; gap: 6px; }
+.timeInput {
+  border: 1.5px solid var(--border); border-radius: 7px; padding: 5px 8px;
+  font-size: 12px; font-family: inherit; outline: none;
+}
+.timeInput:focus { border-color: var(--orange); }
+.timeSep   { font-size: 11px; color: var(--muted); }
+.slot2Label { font-size: 11px; font-weight: 700; color: var(--orange); width: 10px; flex-shrink: 0; }
+.closedTag { flex: 1; font-size: 11px; color: #dc2626; font-weight: 600; }
+.addSlotBtn {
+  font-size: 10px; font-weight: 700; color: var(--orange);
+  background: #fff7ed; border: 1.5px dashed #fed7aa;
+  padding: 3px 10px; border-radius: 20px; cursor: pointer; font-family: inherit;
+  align-self: flex-start; transition: all .15s;
+}
+.addSlotBtn:hover { background: #ffedd5; border-style: solid; }
+.removeSlotBtn {
+  background: #fef2f2; color: #dc2626; border: none;
+  width: 18px; height: 18px; border-radius: 50%; font-size: 9px;
+  cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.dayToggleBtn {
+  padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  border: none; cursor: pointer; font-family: inherit; flex-shrink: 0;
+}
+.dayToggleBtnClose { background: #fff1f1; color: #dc2626; }
+.dayToggleBtnOpen  { background: #dcfce7; color: #15803d; }
+
+.applyAllBtn {
+  font-size: 11px; font-weight: 700; color: var(--orange);
+  background: #fff7ed; border: 1.5px solid #fed7aa;
+  padding: 7px 16px; border-radius: 20px; cursor: pointer; font-family: inherit;
+  transition: all .15s;
+}
+.applyAllBtn:hover { background: #ffedd5; }
+
+/* Booking toggles */
+.toggleRow  { display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; padding: 14px; background: #f8fafc; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 10px; }
+.toggleRow:last-of-type { margin-bottom: 0; }
+.toggleTitle { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 3px; }
+.toggleSub  { font-size: 11px; color: var(--muted); }
+.toggle { width: 44px; height: 24px; background: var(--border); border-radius: 12px; position: relative; transition: background .2s; flex-shrink: 0; }
+.toggleOn { background: var(--orange); }
+.toggleThumb { width: 18px; height: 18px; background: white; border-radius: 50%; position: absolute; top: 3px; left: 3px; transition: left .2s; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.toggleOn .toggleThumb { left: 23px; }
+
+/* Photos */
+.photoUpload {
+  display: block; cursor: pointer;
+}
+.photoPlaceholder {
+  border: 2px dashed var(--border); border-radius: 12px; padding: 28px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--muted); transition: border-color .2s;
+}
+.photoPlaceholder:hover { border-color: var(--orange); }
+.photoPreviewGrid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+}
+.photoThumb {
+  position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden;
+  background: #f1f5f9;
+}
+.photoRemove {
+  position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,.55);
+  color: white; border: none; border-radius: 50%; width: 22px; height: 22px;
+  font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.photoAddMore {
+  aspect-ratio: 1; border: 2px dashed var(--border); border-radius: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; gap: 4px; color: var(--muted);
+}
+
+/* Order summary box */
+.orderBox {
+  border: 1.5px solid var(--border); border-radius: 14px;
+  overflow: hidden; margin-bottom: 20px;
+}
+.orderRow {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 12px 18px; font-size: 14px; border-bottom: 1px solid var(--border);
+}
+.orderRow:last-child { border-bottom: none; }
+.orderTotal { background: #fff8f4; font-size: 15px; }
+
+.phonePeNote {
+  text-align: center; font-size: 13px; color: var(--muted);
+  margin-bottom: 6px; display: flex; align-items: center; justify-content: center;
+}
+.guarantee {
+  text-align: center; font-size: 11px; color: var(--muted);
+  margin-top: 14px; line-height: 1.7;
+}
+
+/* Back row on checkout — two buttons side by side */
+.backRow {
+  display: flex; gap: 12px; align-items: center; justify-content: center;
+  margin-top: 14px; flex-wrap: wrap;
+}
+.btnBackMuted {
+  background: none; border: none; color: var(--muted); font-size: 12px;
+  font-weight: 600; cursor: pointer; font-family: inherit; padding: 8px;
+  text-decoration: underline;
+}
+.btnBackMuted:hover { color: var(--navy); }
+
+/* Payment aborted banner */
+.abortedBanner {
+  display: flex; gap: 14px; align-items: flex-start;
+  background: #fff7ed; border: 1.5px solid #f97316; border-radius: 12px;
+  padding: 16px 18px; margin-bottom: 20px;
+}
+.abortedIcon { font-size: 22px; flex-shrink: 0; }
+.abortedTitle { font-weight: 700; color: #c2410c; font-size: 14px; margin-bottom: 4px; }
+.abortedSub { font-size: 12px; color: #78350f; line-height: 1.6; }
+.abortedCheck {
+  display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700;
+  color: var(--orange); text-decoration: none;
+}
+.abortedCheck:hover { text-decoration: underline; }
+
+@media (max-width: 480px) {
+  .card { padding: 20px 16px; }
+  .heroTitle { font-size: 21px; }
+  .planGrid { grid-template-columns: 1fr; }
+  .photoPreviewGrid { grid-template-columns: repeat(3, 1fr); }
+}

@@ -1,0 +1,42 @@
+.page { max-width: 900px; margin: 0 auto; padding: 20px 24px; }
+.header { background: white; border-radius: 14px; padding: 16px; border: 1px solid var(--border); margin-bottom: 14px; }
+.titleRow { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.liveGreen { width: 10px; height: 10px; background: var(--green); border-radius: 50%; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.title { font-size: 18px; font-weight: 800; color: var(--navy); }
+.liveBadge { background: #E0F5EE; color: var(--green); font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 12px; }
+.radiusRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.radiusLabel { font-size: 12px; font-weight: 700; color: var(--navy); white-space: nowrap; min-width: 90px; }
+.slider { flex: 1; min-width: 120px; accent-color: var(--orange); }
+.refreshBtn { background: var(--navy); color: white; border: none; padding: 8px 14px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; white-space: nowrap; }
+.locErr { font-size: 11px; color: var(--orange); margin-top: 8px; font-weight: 600; }
+.locInfo { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.locHint { font-size: 10px; color: #94a3b8; }
+.resultCount { font-size: 12px; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
+.mapWrap { height: 320px; border-radius: 14px; overflow: hidden; margin-bottom: 14px; border: 1px solid var(--border); }
+.empty { text-align: center; padding: 48px 24px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.skel { height: 88px; border-radius: 14px; background: linear-gradient(90deg,#f0f2f5 25%,#e8ecf0 50%,#f0f2f5 75%); background-size: 200% 100%; animation: sh 1.5s infinite; }
+@keyframes sh { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+@media (max-width: 640px) {
+  .page      { padding: 14px 12px; }
+  .header    { padding: 12px; }
+  .title     { font-size: 16px; }
+  .mapWrap   { height: 240px; margin-bottom: 12px; }
+  .radiusRow { gap: 8px; }
+  .radiusLabel { min-width: 70px; font-size: 11px; }
+  .refreshBtn  { padding: 8px 12px; font-size: 11px; }
+}
+
+@media (max-width: 480px) {
+  .page      { padding: 10px; }
+  .mapWrap   { height: 180px; }
+  .radiusRow { flex-wrap: wrap; }
+  .slider    { min-width: 100%; }
+  .radiusLabel { min-width: auto; width: 100%; }
+  .refreshBtn  { width: 100%; text-align: center; }
+  .locInfo   { font-size: 12px; }
+  .locErr    { font-size: 12px; }
+  .resultCount { font-size: 12px; }
+}

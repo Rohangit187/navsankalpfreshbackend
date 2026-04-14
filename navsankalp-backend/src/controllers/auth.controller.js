@@ -1,0 +1,530 @@
+const User = require("../models/User");
+const axios = require("axios");
+const jwt = require("jsonwebtoken");
+const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
+const { mail } = require("../config/email");
+
+// ── OTP store (in-memory — fine for small scale)
+// For production use Redis instead
+const otpStore = new Map();
+
+// ── Helpers ───────────────────────────────────────────────
+const cleanPhone = (phone) => phone.replace(/\D/g, "").slice(-10);
+
+const generateOTP = () =>
+  Math.floor(100000 + Math.random() * 900000).toString();
+
+const sendMSG91OTP = async (phone, otp) => {
+  // Mock mode — if no API key just log OTP
+  if (
+    !process.env.MSG91_API_KEY ||
+    process.env.MSG91_API_KEY === "skip_for_now"
+  ) {
+    console.log(`[OTP-MOCK] Phone: ${phone} | OTP: ${otp}`);
+    return true;
+  }
+  try {
+    await axios.post(
+      "https://api.msg91.com/api/v5/otp",
+      {
+        template_id: process.env.MSG91_OTP_TEMPLATE_ID,
+        mobile: `91${phone}`,
+        otp,
+      },
+      {
+        headers: {
+          authkey: process.env.MSG91_API_KEY,
+          "Content-Type": "application/json",
+        },
+      },
+    );
+    return true;
+  } catch (err) {
+    console.error("MSG91 OTP error:", err.response?.data || err.message);
+    throw new Error("Failed to send OTP. Try again.");
+  }
+};
+
+const signToken = (userId) =>
+  jwt.sign({ id: userId }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRES_IN || "30d",
+  });
+
+// ── POST /api/auth/send-otp ───────────────────────────────
+const sendOTP = async (req, res) => {
+  try {
+    const { phone } = req.body;
+    if (!phone)
+      return res.status(400).json({ error: "Phone number is required" });
+
+    const cleaned = cleanPhone(phone);
+    if (cleaned.length !== 10) {
+      return res
+        .status(400)
+        .json({ error: "Enter valid 10-digit mobile number" });
+    }
+
+    const otp = generateOTP();
+    const expires = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+    // Store OTP with expiry
+    otpStore.set(cleaned, { otp, expires, attempts: 0 });
+
+    await sendMSG91OTP(cleaned, otp);
+
+    res.json({
+      success: true,
+      message: `OTP sent to ${cleaned.slice(0, 2)}XXXXXXXX${cleaned.slice(-2)}`,
+      // Only in dev — remove in production!
+      ...(process.env.NODE_ENV === "development" && { devOtp: otp }),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/verify-otp ─────────────────────────────
+const verifyOTP = async (req, res) => {
+  try {
+    const { phone, otp, name, email } = req.body;
+    if (!phone || !otp) {
+      return res.status(400).json({ error: "Phone and OTP are required" });
+    }
+
+    const cleaned = cleanPhone(phone);
+    const stored = otpStore.get(cleaned);
+
+    // Validate OTP
+    if (!stored) {
+      return res
+        .status(400)
+        .json({ error: "OTP expired or not sent. Request a new one." });
+    }
+    if (Date.now() > stored.expires) {
+      otpStore.delete(cleaned);
+      return res.status(400).json({ error: "OTP expired. Request a new one." });
+    }
+    if (stored.attempts >= 5) {
+      otpStore.delete(cleaned);
+      return res
+        .status(400)
+        .json({ error: "Too many attempts. Request a new OTP." });
+    }
+    if (stored.otp !== otp.toString()) {
+      stored.attempts += 1;
+      return res.status(400).json({
+        error: `Invalid OTP. ${5 - stored.attempts} attempts left.`,
+      });
+    }
+
+    // OTP valid — delete from store
+    otpStore.delete(cleaned);
+
+    // Find or create user
+    let user = await User.findOne({ phone: cleaned, isDeleted: false });
+    let isNew = false;
+
+    if (!user) {
+      // New user — create account
+      if (!name) {
+        return res.status(200).json({
+          success: true,
+          isNewUser: true,
+          message:
+            "OTP verified. Please provide your name to complete registration.",
+          phone: cleaned,
+        });
+      }
+      user = await User.create({
+        firebaseUid: `phone_${cleaned}_${Date.now()}`,
+        name: name.trim(),
+        phone: cleaned,
+        email: email || null,
+        phoneVerified: true,
+        emailVerified: false,
+        role: "searcher",
+      });
+      isNew = true;
+      if (email) {
+        mail.welcome({ to: email, name: name.trim() }).catch(() => {});
+        await User.findByIdAndUpdate(user._id, { welcomeSent: true });
+      }
+    } else {
+      // Existing user — mark phone verified
+      if (!user.phoneVerified) {
+        user.phoneVerified = true;
+        await user.save();
+      }
+    }
+
+    if (!user.isActive) {
+      return res
+        .status(403)
+        .json({ error: "Account suspended. Contact support." });
+    }
+
+    const token = signToken(user._id);
+
+    res.json({
+      success: true,
+      isNewUser: isNew,
+      needsEmail: !user.email, // phone user has no email yet
+      token,
+      user,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/complete-profile ──────────────────────
+// Called when new user verified OTP but needs to set name
+const completeProfile = async (req, res) => {
+  try {
+    const { phone, name, email } = req.body;
+    if (!phone || !name) {
+      return res.status(400).json({ error: "Phone and name are required" });
+    }
+
+    const cleaned = cleanPhone(phone);
+    let user = await User.findOne({ phone: cleaned, isDeleted: false });
+
+    if (user) {
+      user = await User.findByIdAndUpdate(
+        user._id,
+        {
+          name: name.trim(),
+          ...(email && { email, emailVerified: false }),
+          phoneVerified: true,
+        },
+        { new: true },
+      );
+    } else {
+      user = await User.create({
+        firebaseUid: `phone_${cleaned}_${Date.now()}`,
+        name: name.trim(),
+        phone: cleaned,
+        email: email || null,
+        phoneVerified: true,
+        emailVerified: false,
+        role: "searcher",
+      });
+    }
+
+    const token = signToken(user._id);
+    res.json({ success: true, needsEmail: !user.email, token, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── GET /api/auth/me ──────────────────────────────────────
+const getMe = async (req, res) => {
+  try {
+    res.json({ user: req.user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── PUT /api/auth/me ──────────────────────────────────────
+const updateMe = async (req, res) => {
+  try {
+    const { name, email, phone } = req.body;
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { name, email, ...(phone && { phone: cleanPhone(phone) }) },
+      { new: true, runValidators: true },
+    );
+    res.json({ user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/register-owner ────────────────────────
+const registerAsOwner = async (req, res) => {
+  try {
+    if (req.user.role === "admin") {
+      return res.status(400).json({ error: "Admins cannot become owners" });
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { role: "owner" },
+      { new: true },
+    );
+    res.json({ user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/add-email ──────────────────────────────
+// Called after phone login when user provides email (required)
+const addEmail = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: "Email is required" });
+    const existing = await User.findOne({
+      email: email.toLowerCase(),
+      isDeleted: false,
+    });
+    if (existing && String(existing._id) !== String(req.user._id)) {
+      return res
+        .status(400)
+        .json({ error: "This email is already linked to another account" });
+    }
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { email: email.toLowerCase() },
+      { new: true },
+    );
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/add-phone/send ─────────────────────────
+// Send OTP to add a phone to an email/Google account
+const addPhoneSend = async (req, res) => {
+  try {
+    const { phone } = req.body;
+    if (!phone) return res.status(400).json({ error: "Phone is required" });
+    const cleaned = cleanPhone(phone);
+    if (cleaned.length !== 10)
+      return res
+        .status(400)
+        .json({ error: "Enter valid 10-digit mobile number" });
+
+    const existing = await User.findOne({ phone: cleaned, isDeleted: false });
+    if (existing && String(existing._id) !== String(req.user._id)) {
+      return res
+        .status(400)
+        .json({ error: "This number is already linked to another account" });
+    }
+
+    const otp = generateOTP();
+    otpStore.set(`addphone_${req.user._id}`, {
+      otp,
+      phone: cleaned,
+      expires: Date.now() + 10 * 60 * 1000,
+    });
+    await sendMSG91OTP(cleaned, otp);
+
+    res.json({
+      success: true,
+      message: `OTP sent to ${cleaned.slice(0, 2)}XXXXXXXX${cleaned.slice(-2)}`,
+      ...(process.env.NODE_ENV === "development" && { devOtp: otp }),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/add-phone/verify ──────────────────────
+// Verify OTP and link phone to current account
+const addPhoneVerify = async (req, res) => {
+  try {
+    const { otp } = req.body;
+    if (!otp) return res.status(400).json({ error: "OTP is required" });
+
+    const stored = otpStore.get(`addphone_${req.user._id}`);
+    if (!stored)
+      return res.status(400).json({ error: "OTP expired. Request a new one." });
+    if (Date.now() > stored.expires) {
+      otpStore.delete(`addphone_${req.user._id}`);
+      return res.status(400).json({ error: "OTP expired. Request a new one." });
+    }
+    if (stored.otp !== otp.toString()) {
+      return res.status(400).json({ error: "Invalid OTP" });
+    }
+
+    otpStore.delete(`addphone_${req.user._id}`);
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { phone: stored.phone, phoneVerified: true },
+      { new: true },
+    );
+    res.json({ success: true, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/register-email ────────────────────────
+// Our own email+password registration — no Firebase required
+const registerEmail = async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+    if (!name || !email || !password)
+      return res
+        .status(400)
+        .json({ error: "Name, email and password are required" });
+    if (password.length < 6)
+      return res
+        .status(400)
+        .json({ error: "Password must be at least 6 characters" });
+
+    const existing = await User.findOne({
+      email: email.toLowerCase(),
+      isDeleted: false,
+    });
+    if (existing)
+      return res
+        .status(400)
+        .json({ error: "Email already registered — please sign in" });
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const user = await User.create({
+      firebaseUid: `email_${email.toLowerCase()}_${Date.now()}`,
+      name: name.trim(),
+      email: email.toLowerCase(),
+      passwordHash,
+      emailVerified: true,
+      phoneVerified: false,
+      welcomeSent: true,
+      role: "searcher",
+    });
+
+    mail.welcome({ to: user.email, name: user.name }).catch(() => {});
+    const token = signToken(user._id);
+    res
+      .status(201)
+      .json({ success: true, isNewUser: true, needsPhone: true, token, user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/login-email ────────────────────────────
+// Our own email+password login — no Firebase required
+const loginEmail = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password)
+      return res.status(400).json({ error: "Email and password are required" });
+
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+      isDeleted: false,
+    });
+    if (!user || !user.passwordHash)
+      return res
+        .status(401)
+        .json({ error: "No account with this email — please sign up" });
+    if (!user.isActive)
+      return res
+        .status(403)
+        .json({ error: "Account suspended. Contact support." });
+
+    const match = await bcrypt.compare(password, user.passwordHash);
+    if (!match) return res.status(401).json({ error: "Wrong password" });
+
+    const token = signToken(user._id);
+    res.json({
+      success: true,
+      needsPhone: !user.phone || !user.phoneVerified,
+      token,
+      user,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/forgot-password ───────────────────────
+const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) return res.status(400).json({ error: "Email is required" });
+
+    const user = await User.findOne({
+      email: email.toLowerCase(),
+      isDeleted: false,
+    });
+    if (!user) {
+      // Don't leak whether email exists
+      return res.json({ success: true, message: "If that email exists, a reset link has been sent." });
+    }
+    // Google/Firebase account — no password to reset
+    if (!user.passwordHash) {
+      return res.status(400).json({
+        error: "This account uses Google Sign-In. Please login with Google instead of a password.",
+      });
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const expires = Date.now() + 60 * 60 * 1000; // 1 hour
+    await User.findByIdAndUpdate(user._id, {
+      resetToken: token,
+      resetTokenExpires: expires,
+    });
+
+    const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
+    mail
+      .passwordReset({ to: user.email, name: user.name, resetUrl })
+      .catch(() => {});
+
+    res.json({
+      success: true,
+      message: "If that email exists, a reset link has been sent.",
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── POST /api/auth/reset-password ────────────────────────
+const resetPasswordToken = async (req, res) => {
+  try {
+    const { token, password } = req.body;
+    if (!token || !password)
+      return res.status(400).json({ error: "Token and password are required" });
+    if (password.length < 6)
+      return res
+        .status(400)
+        .json({ error: "Password must be at least 6 characters" });
+
+    const user = await User.findOne({
+      resetToken: token,
+      resetTokenExpires: { $gt: Date.now() },
+      isDeleted: false,
+    });
+    if (!user)
+      return res
+        .status(400)
+        .json({ error: "Reset link is invalid or has expired" });
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    await User.findByIdAndUpdate(user._id, {
+      passwordHash,
+      resetToken: null,
+      resetTokenExpires: null,
+    });
+
+    res.json({
+      success: true,
+      message: "Password updated. You can now sign in.",
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+module.exports = {
+  sendOTP,
+  verifyOTP,
+  completeProfile,
+  addEmail,
+  addPhoneSend,
+  addPhoneVerify,
+  registerEmail,
+  loginEmail,
+  forgotPassword,
+  resetPasswordToken,
+  getMe,
+  updateMe,
+  registerAsOwner,
+};

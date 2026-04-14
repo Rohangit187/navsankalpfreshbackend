@@ -1,0 +1,128 @@
+.page { min-height: 100vh; background: #f8fafc; }
+
+/* Header */
+.header {
+  background: linear-gradient(135deg, #E8763A 0%, #f97316 100%);
+  padding: 32px 24px 28px;
+}
+.headerInner { max-width: 900px; margin: 0 auto; }
+.back { color: rgba(255,255,255,0.8); font-size: 12px; font-weight: 600; text-decoration: none; display: inline-block; margin-bottom: 10px; }
+.back:hover { color: white; }
+.title { color: white; font-size: 26px; font-weight: 800; margin-bottom: 4px; }
+.sub   { color: rgba(255,255,255,0.75); font-size: 13px; margin-bottom: 20px; }
+
+.controls { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.searchInput {
+  flex: 1; min-width: 200px;
+  background: white; border: none; border-radius: 12px;
+  padding: 10px 16px; font-size: 13px; font-family: inherit;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  outline: none;
+}
+.sortPills { display: flex; gap: 8px; flex-wrap: wrap; }
+.sortPill {
+  background: rgba(255,255,255,0.2); border: 1.5px solid rgba(255,255,255,0.4);
+  color: white; font-size: 11px; font-weight: 700; padding: 6px 14px;
+  border-radius: 20px; cursor: pointer; font-family: inherit; transition: all .15s;
+}
+.sortPill:hover { background: rgba(255,255,255,0.35); }
+.sortPillActive { background: white; color: var(--orange); border-color: white; }
+
+/* Main */
+.main { max-width: 900px; margin: 0 auto; padding: 20px 16px 48px; }
+
+/* Category strip */
+.catStrip {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.catChip {
+  background: white; border: 1.5px solid #e5e7eb; color: var(--muted);
+  font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: 20px;
+  cursor: pointer; font-family: inherit; transition: all .15s; white-space: nowrap;
+}
+.catChip:hover { border-color: var(--orange); color: var(--orange); }
+.catChipActive { background: var(--navy); color: white; border-color: var(--navy); }
+
+/* Subcategory strip */
+.subStrip {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;
+  padding: 10px 14px; background: #f8fafc; border-radius: 12px;
+  border: 1px solid #e5e7eb;
+}
+.subChip {
+  background: white; border: 1.5px solid #e5e7eb; color: var(--muted);
+  font-size: 11px; font-weight: 600; padding: 4px 12px; border-radius: 16px;
+  cursor: pointer; font-family: inherit; transition: all .15s; white-space: nowrap;
+}
+.subChip:hover { border-color: var(--orange); color: var(--orange); }
+.subChipActive { background: var(--orange); color: white; border-color: var(--orange); }
+
+.count { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+.clearBtn {
+  background: var(--orange); color: white; border: none; padding: 8px 20px;
+  border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit;
+}
+
+/* Grid */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
+}
+
+/* Card */
+.card {
+  background: white;
+  border-radius: 18px;
+  overflow: hidden;
+  text-decoration: none;
+  box-shadow: 0 4px 16px rgba(27,58,107,0.09);
+  border: 1px solid #f0f0f0;
+  transition: transform .18s, box-shadow .18s;
+  display: flex;
+  flex-direction: column;
+}
+.card:hover { transform: translateY(-5px); box-shadow: 0 12px 32px rgba(27,58,107,0.18); }
+
+.cardImg { height: 160px; position: relative; overflow: hidden; flex-shrink: 0; }
+.cardBadge {
+  position: absolute; bottom: 8px; left: 8px; right: 8px;
+  background: linear-gradient(90deg, rgba(232,118,58,0.95), rgba(249,115,22,0.92));
+  color: white; font-size: 11px; font-weight: 800;
+  padding: 5px 12px; border-radius: 20px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cardVerified {
+  position: absolute; top: 8px; right: 8px;
+  background: rgba(15,110,86,0.92); color: white;
+  font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 20px;
+}
+.cardPinned {
+  position: absolute; top: 8px; left: 8px;
+  background: rgba(27,58,107,0.85); color: white;
+  font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 20px;
+}
+
+.cardBody { padding: 12px 14px 14px; flex: 1; display: flex; flex-direction: column; }
+.cardName { font-size: 14px; font-weight: 800; color: var(--navy); margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardSub  { font-size: 11px; color: var(--orange); font-weight: 600; margin-bottom: 3px; }
+.cardLoc  { font-size: 11px; color: var(--muted); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardMeta { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cardRating { font-size: 12px; font-weight: 800; color: var(--orange); }
+.cardRevs   { font-size: 11px; color: var(--muted); }
+.cardActions { display: flex; gap: 8px; align-items: center; margin-top: auto; }
+.cardCall { background: var(--green); color: white; font-size: 11px; font-weight: 700; padding: 6px 14px; border-radius: 8px; text-decoration: none; }
+.cardView { font-size: 11px; font-weight: 700; color: var(--orange); margin-left: auto; }
+
+/* Skeleton */
+.skel { height: 280px; border-radius: 18px; background: linear-gradient(90deg,#f0f0f0 25%,#e8e8e8 50%,#f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+/* Empty */
+.empty { text-align: center; padding: 60px 20px; }
+
+@media (max-width: 600px) {
+  .grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .cardImg { height: 120px; }
+  .title { font-size: 20px; }
+}

@@ -1,0 +1,54 @@
+.loading { padding: 40px; text-align: center; color: var(--muted); font-weight: 600; }
+.page { max-width: 700px; margin: 0 auto; padding: 20px 24px; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+.title { font-size: 20px; font-weight: 800; color: var(--navy); }
+.filters { display: flex; gap: 6px; }
+.fpill { background: white; border: 1px solid var(--border); color: var(--muted); font-size: 10px; font-weight: 600; padding: 5px 12px; border-radius: 20px; cursor: pointer; font-family: inherit; transition: all .2s; }
+.fpillOn { background: var(--navy); color: white; border-color: var(--navy); font-size: 10px; font-weight: 600; padding: 5px 12px; border-radius: 20px; cursor: pointer; font-family: inherit; }
+.empty { text-align: center; padding: 48px 20px; background: white; border-radius: 16px; border: 1px solid var(--border); }
+.browseBtn { background: var(--orange); color: white; border: none; padding: 10px 24px; border-radius: 9px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; margin-top: 14px; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.card { background: white; border-radius: 14px; padding: 16px; border: 1px solid var(--border); border-left: 4px solid; }
+.cardTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.bizRow  { display: flex; align-items: center; gap: 10px; }
+.photo   { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; font-weight: 800; flex-shrink: 0; }
+.bizName { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.bizSub  { font-size: 10px; color: var(--muted); }
+.status  { font-size: 9px; font-weight: 700; padding: 3px 9px; border-radius: 10px; flex-shrink: 0; }
+.st_confirmed { background: #E0F5EE; color: var(--green); }
+.st_pending   { background: #FFF8E0; color: #854F0B; }
+.st_cancelled { background: #F0F0F0; color: #888; }
+.st_rejected  { background: #FFE0E0; color: #A32D2D; }
+.dateBox { background: var(--light); border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; display: flex; align-items: flex-start; gap: 10px; }
+.dateIcon { font-size: 18px; flex-shrink: 0; }
+.dateVal  { font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.dateSub  { font-size: 10px; color: var(--muted); }
+.actions  { display: flex; gap: 8px; }
+.callBtn  { flex: 1; background: white; border: 1.5px solid var(--navy); color: var(--navy); font-size: 10px; font-weight: 700; padding: 7px; border-radius: 8px; cursor: pointer; font-family: inherit; }
+.waBtn    { flex: 1; background: var(--wa); color: white; border: none; font-size: 10px; font-weight: 700; padding: 7px; border-radius: 8px; cursor: pointer; font-family: inherit; }
+.cancelBtn{ flex: 1; background: #FFE0E0; color: #A32D2D; border: none; font-size: 10px; font-weight: 700; padding: 7px; border-radius: 8px; cursor: pointer; font-family: inherit; }
+.skelTitle { height: 28px; width: 160px; border-radius: 8px; background: linear-gradient(90deg,#f0f2f5 25%,#e8ecf0 50%,#f0f2f5 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+.skelCard  { height: 130px; border-radius: 14px; background: linear-gradient(90deg,#f0f2f5 25%,#e8ecf0 50%,#f0f2f5 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+@media (max-width: 640px) {
+  .page    { padding: 14px 12px; }
+  .title   { font-size: 17px; }
+  .filters { flex-wrap: wrap; gap: 5px; }
+  .card    { padding: 12px; }
+  .bizName { font-size: 12px; }
+  .photo   { width: 40px; height: 40px; font-size: 17px; }
+  .dateBox { padding: 8px 10px; gap: 8px; }
+  .actions { gap: 6px; }
+  .callBtn, .waBtn, .cancelBtn { font-size: 11px; padding: 8px 6px; }
+}
+
+@media (max-width: 480px) {
+  .page    { padding: 10px; }
+  .header  { flex-direction: column; align-items: flex-start; }
+  .cardTop { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .status  { align-self: flex-start; font-size: 10px; padding: 4px 10px; }
+  .bizRow  { width: 100%; }
+  .actions { flex-direction: row; flex-wrap: wrap; }
+  .callBtn, .waBtn, .cancelBtn { flex: 1; min-width: 0; font-size: 11px; padding: 9px 4px; }
+}

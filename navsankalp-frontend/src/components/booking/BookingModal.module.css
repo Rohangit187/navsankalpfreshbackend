@@ -1,0 +1,116 @@
+.overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.55);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeIn .2s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.modal {
+  background: white;
+  border-radius: 20px;
+  width: 440px;
+  max-width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.3);
+  animation: slideUp .25s ease;
+}
+@keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.header {
+  background: var(--navy);
+  padding: 16px 20px;
+  border-radius: 20px 20px 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky; top: 0;
+}
+.title { color: white; font-size: 15px; font-weight: 700; }
+.close {
+  background: rgba(255,255,255,0.18);
+  border: none; color: white;
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.body { padding: 20px; }
+
+.bizInfo {
+  background: var(--light);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.bizAvatar {
+  width: 40px; height: 40px;
+  background: var(--navy);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 18px; font-weight: 800; flex-shrink: 0;
+}
+.bizName { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
+.bizSub  { font-size: 10px; color: var(--muted); }
+
+.formGroup { margin-bottom: 14px; }
+.formRow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.label { font-size: 11px; font-weight: 700; color: var(--navy); margin-bottom: 5px; display: block; }
+.input {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 13px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color .2s;
+  resize: vertical;
+}
+.input:focus { border-color: var(--orange); }
+
+.note {
+  background: #E0F5EE;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 10px;
+  color: #0F6E56;
+  font-weight: 600;
+  margin-bottom: 14px;
+  line-height: 1.6;
+}
+.submit {
+  width: 100%;
+  background: var(--orange);
+  color: white; border: none;
+  padding: 13px;
+  border-radius: 10px;
+  font-size: 13px; font-weight: 700;
+  cursor: pointer; font-family: inherit;
+  transition: background .2s;
+}
+.submit:hover { background: var(--orange2); }
+.submit:disabled { opacity: .6; cursor: not-allowed; }
+
+@media (max-width: 480px) {
+  .overlay { padding: 8px; align-items: flex-end; }
+  .modal   { border-radius: 20px 20px 0 0; width: 100%; }
+  .body    { padding: 16px; }
+  .formRow { grid-template-columns: 1fr; gap: 0; }
+  .header  { padding: 14px 16px; border-radius: 20px 20px 0 0; }
+  .submit  { padding: 13px; font-size: 13px; }
+}
+
+@media (max-width: 360px) {
+  .body    { padding: 12px; }
+  .bizInfo { padding: 10px 12px; gap: 8px; }
+}

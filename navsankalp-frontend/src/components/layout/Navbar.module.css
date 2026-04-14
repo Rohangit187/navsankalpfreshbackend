@@ -1,0 +1,525 @@
+.navbar {
+  background: #0d1f3c;
+  border-bottom: 2px solid rgba(232, 118, 58, 0.5);
+  position: sticky;
+  top: 0;
+  z-index: 600;   /* must beat heroSearchBox (200) so dropdown always renders on top */
+  height: 52px;
+}
+.inner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 20px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Logo */
+/* .logo {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.logoImg {
+  object-fit: contain;
+  height: 44px;
+  width: auto;
+  background: white;
+  border-radius: 8px;
+  padding: 2px 6px;
+} */
+.logoImg {
+  height: 36px;
+}
+.logoFallback {
+  display: none;
+  color: white;
+  font-weight: 800;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.logoFallback span {
+  color: var(--orange);
+}
+
+/* City */
+.cityWrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.citySelect {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+  padding: 5px 10px;
+  flex-shrink: 0;
+}
+.cityDot {
+  width: 8px;
+  height: 8px;
+  background: var(--orange);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.cityInput {
+  background: transparent;
+  border: none;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+  font-family: inherit;
+  width: 72px;
+}
+.cityInput::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+.cityInput::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.5;
+}
+.detectBtn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0 2px;
+  line-height: 1;
+  opacity: 0.8;
+  transition: opacity 0.2s;
+  flex-shrink: 0;
+}
+.detectBtn:hover {
+  opacity: 1;
+}
+.detectBtn:disabled {
+  cursor: wait;
+}
+
+/* Suggestions dropdown */
+.sugDrop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 280px;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(27, 58, 107, 0.15);
+  z-index: 300;
+  overflow: hidden;
+  animation: dropIn 0.12s ease;
+}
+.sugItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.12s;
+}
+.sugItem:hover {
+  background: var(--light);
+}
+.sugPin {
+  font-size: 12px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.sugLabel {
+  font-size: 12px;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Search */
+.searchWrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: white;
+  border-radius: 9px;
+  overflow: hidden;
+  max-width: 520px;
+  border: 2px solid transparent;
+  transition: border-color 0.2s;
+}
+.searchWrap:focus-within {
+  border-color: var(--orange);
+}
+.searchInput {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 12px;
+  padding: 9px 14px;
+  font-family: inherit;
+  color: var(--text);
+}
+.searchBtn {
+  background: var(--navy);
+  color: white;
+  border: none;
+  padding: 9px 20px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.searchBtn:hover {
+  background: #243f6e;
+}
+
+/* Actions */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.bookingsLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.bookingsLink:hover {
+  color: white;
+}
+.iconLink {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.iconLink:hover {
+  color: var(--orange);
+}
+.btnFree {
+  background: var(--orange);
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+.btnFree:hover {
+  background: var(--orange2);
+}
+.btnDash {
+  background: rgba(255, 255, 255, 0.15);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.btnLogin {
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.btnSignup {
+  background: white;
+  color: var(--navy);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* User menu — CLICK BASED */
+.userMenu {
+  position: relative;
+}
+.avatar {
+  width: 36px;
+  height: 36px;
+  background: var(--orange);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  transition: border-color 0.2s;
+}
+.avatar:hover {
+  border-color: white;
+}
+
+/* Dropdown */
+.dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  background: white;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  padding: 6px;
+  min-width: 200px;
+  box-shadow: 0 8px 32px rgba(27, 58, 107, 0.15);
+  z-index: 200;
+  animation: dropIn 0.15s ease;
+}
+@keyframes dropIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dropHeader {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.dropName {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.dropPhone {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.dropItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  border-radius: 9px;
+  text-decoration: none;
+  transition: background 0.15s;
+  cursor: pointer;
+}
+.dropItem:hover {
+  background: var(--light);
+  color: var(--navy);
+}
+
+.dropDivider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+.dropLogout {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #dc2626;
+  background: none;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+.dropLogout:hover {
+  background: #fff5f5;
+}
+
+/* ── Search bar ─────────────────────────────────────────── */
+.searchWrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: white;
+  border-radius: 9px;
+  overflow: visible;
+  min-width: 0;
+}
+.searchInput {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #1a1a2e;
+  height: 34px;
+  font-family: inherit;
+  min-width: 0;
+}
+.searchInput::placeholder {
+  color: #aaa;
+}
+.searchSpinner {
+  font-size: 12px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.searchBtn {
+  background: var(--orange);
+  border: none;
+  cursor: pointer;
+  padding: 0 12px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  border-radius: 0 9px 9px 0;
+  flex-shrink: 0;
+  transition: background 0.15s;
+}
+.searchBtn:hover {
+  background: #d4622a;
+}
+
+.searchDrop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  z-index: 400;
+  overflow: hidden;
+  animation: dropIn 0.12s ease;
+}
+.searchDropLabel {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #aaa;
+  padding: 10px 14px 4px;
+}
+.searchDropItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  font-size: 13px;
+  color: #1a1a2e;
+  transition: background 0.1s;
+}
+.searchDropItem:hover {
+  background: #f5f5f5;
+}
+.searchDropItem span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.searchDropSub {
+  font-size: 11px;
+  color: #888;
+  font-weight: 400;
+}
+.searchDropAll {
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-top: 1px solid #f0f0f0;
+  background: #fafafa;
+  color: var(--orange);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.1s;
+}
+.searchDropAll:hover {
+  background: #f0f0f0;
+}
+
+@media (max-width: 768px) {
+  .inner {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .bookingsLink { display: none; }
+  .iconLink     { display: none; }
+  .btnLogin     { display: none; }
+  .btnDash      { display: none; }
+  .citySelect   { display: none; }
+  .logoText     { font-size: 14px; }
+  .searchInput::placeholder { font-size: 12px; }
+  /* cap dropdown so it never reaches the bottom MobileNav */
+  .searchDrop { max-height: 52vh; overflow-y: auto; }
+  .sugDrop    { max-height: 40vh; overflow-y: auto; }
+}
+
+@media (max-width: 480px) {
+  .navbar { height: 48px; }
+  .inner  { padding: 0 10px; gap: 6px; }
+  .logoImg { height: 30px; }
+  .searchInput { font-size: 12px; }
+  .btnFree { padding: 7px 10px; font-size: 10px; }
+  .btnSignup { padding: 7px 10px; font-size: 10px; }
+  .avatar { width: 32px; height: 32px; font-size: 13px; }
+  .dropdown { min-width: 180px; right: -4px; }
+  .searchDrop { left: -10px; right: -10px; width: auto; }
+  .sugDrop { min-width: 220px; }
+}

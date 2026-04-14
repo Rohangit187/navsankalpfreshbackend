@@ -1,0 +1,295 @@
+.page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  min-height: 60vh;
+}
+.card {
+  background: white;
+  border-radius: 20px;
+  width: 540px;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(27, 58, 107, 0.1);
+}
+.cardHeader {
+  background: var(--navy);
+  padding: 24px;
+  text-align: center;
+}
+.headerBadge {
+  display: inline-block;
+  background: var(--orange);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 14px;
+  border-radius: 20px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.headerTitle {
+  color: white;
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.headerSub {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+}
+
+/* ── Inline login box ── */
+.loginBox {
+  padding: 24px;
+  text-align: center;
+  border-bottom: 1px solid var(--border);
+}
+.loginBoxTitle {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 8px;
+}
+.loginBoxSub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+.btnGoogle {
+  width: 100%;
+  background: white;
+  border: 1.5px solid var(--border);
+  color: var(--text);
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  transition: border-color 0.2s;
+}
+.btnGoogle:hover {
+  border-color: var(--navy);
+}
+.btnGoogle:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.btnLoginPage {
+  width: 100%;
+  background: var(--navy);
+  color: white;
+  border: none;
+  padding: 11px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  margin-bottom: 10px;
+}
+.btnDismiss {
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 8px;
+}
+
+/* ── Steps ── */
+.steps {
+  display: flex;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.step:not(:last-child)::after {
+  content: "→";
+  color: var(--border);
+  font-size: 14px;
+  margin: 0 4px;
+}
+.stepNum {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.stepDone .stepNum {
+  background: var(--orange);
+  color: white;
+}
+.stepLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.stepDone .stepLabel {
+  color: var(--navy);
+}
+
+/* ── Form ── */
+.form {
+  padding: 20px 24px;
+}
+.fg {
+  margin-bottom: 14px;
+}
+.fg:last-child {
+  margin-bottom: 0;
+}
+.frow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.frow3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 14px;
+}
+.label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 5px;
+  display: block;
+}
+.input {
+  width: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 13px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+  resize: vertical;
+  background: white;
+}
+.input:focus {
+  border-color: var(--orange);
+}
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.checkLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--navy);
+  cursor: pointer;
+}
+.formNote {
+  background: #e0f5ee;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 10px;
+  color: #0f6e56;
+  font-weight: 600;
+  margin-bottom: 14px;
+  line-height: 1.6;
+}
+
+/* ── Buttons ── */
+.btnNext {
+  width: 100%;
+  background: var(--orange);
+  color: white;
+  border: none;
+  padding: 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s;
+}
+.btnNext:hover {
+  background: var(--orange2);
+}
+.btnRow {
+  display: flex;
+  gap: 10px;
+}
+.btnBack {
+  flex: 0 0 auto;
+  background: white;
+  border: 1.5px solid var(--border);
+  color: var(--muted);
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.btnSubmit {
+  flex: 1;
+  background: var(--orange);
+  color: white;
+  border: none;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.2s;
+}
+.btnSubmit:hover {
+  background: var(--orange2);
+}
+.btnSubmit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.terms {
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+  padding: 12px 24px 20px;
+}
+
+@media (max-width: 600px) {
+  .frow {
+    grid-template-columns: 1fr;
+  }
+  .frow3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .page {
+    padding: 12px;
+  }
+}

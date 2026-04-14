@@ -1,0 +1,256 @@
+.card {
+  background: white;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: box-shadow .2s, transform .15s, border-color .2s;
+  text-decoration: none;
+  color: inherit;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.card:hover {
+  box-shadow: 0 4px 20px rgba(27,58,107,0.10);
+  border-color: #bdd0ec;
+  transform: translateY(-1px);
+}
+
+/* Offer strip */
+.offerStrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(90deg,#fff4e0,#ffecd0);
+  border-bottom: 1px solid #f5c97a;
+  padding: 6px 14px;
+}
+.offerTag {
+  background: var(--orange);
+  color: white;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: .05em;
+  flex-shrink: 0;
+}
+.offerText {
+  font-size: 11px;
+  font-weight: 700;
+  color: #92400e;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.offerExpiry {
+  font-size: 10px;
+  color: #a16207;
+  white-space: nowrap;
+}
+
+/* Main body — photo + info only */
+.body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px 10px;
+}
+
+/* Photo */
+.photo {
+  width: 62px; height: 62px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+.img { object-fit: cover; } /* width/height managed by Next.js Image fill */
+.initial { color: white; font-size: 24px; font-weight: 800; }
+.statusDot {
+  position: absolute;
+  bottom: 4px; right: 4px;
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+
+/* Info */
+.info { flex: 1; min-width: 0; }
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.name {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+.approvedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: linear-gradient(135deg, var(--orange), #f97316);
+  color: white;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 7px 2px 4px;
+  border-radius: 20px;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(232,118,58,0.35);
+  letter-spacing: .02em;
+}
+.verifiedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #16a34a;
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px 2px 4px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.featuredBadge {
+  background: linear-gradient(90deg,#f97316,#ea580c);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+/* Location line */
+.loc {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 5px;
+  flex-wrap: wrap;
+}
+.locDot { width: 7px; height: 7px; background: var(--orange); border-radius: 50%; flex-shrink: 0; }
+.locCat { font-weight: 600; color: #374151; }
+.locCity { color: var(--muted); }
+.distBadge {
+  background: #fff3ec;
+  color: var(--orange);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+
+/* Status + rating inline */
+.statusRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.openBadge    { font-size: 10px; font-weight: 700; color: #16a34a; }
+.closedNowBadge { font-size: 10px; font-weight: 700; color: #6b7280; }
+.closedBadge {
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid #fca5a5;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ratingPill {
+  display: inline-flex;
+  align-items: center;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.ratingCount { font-size: 9px; opacity: .85; font-weight: 500; }
+
+/* Service pills */
+.pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.pill {
+  background: #f1f5f9;
+  color: #374151;
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+/* Action bar — always full-width bottom strip */
+.actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 13px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.btnCall {
+  background: var(--navy); color: white; border: none;
+  font-size: 11px; font-weight: 700; padding: 8px 12px; border-radius: 8px;
+  cursor: pointer; font-family: inherit; white-space: nowrap; transition: opacity .2s;
+  flex-shrink: 0;
+}
+.btnCall:hover { opacity: .85; }
+.btnWA {
+  background: #25d366; color: white; border: none;
+  font-size: 11px; font-weight: 700; padding: 8px 12px; border-radius: 8px;
+  cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0;
+}
+.btnQuote {
+  background: white; border: 1.5px solid var(--orange); color: var(--orange);
+  font-size: 11px; font-weight: 700; padding: 7px 10px; border-radius: 8px;
+  cursor: pointer; font-family: inherit; transition: all .15s; white-space: nowrap; flex-shrink: 0;
+}
+.btnQuote:hover { background: var(--orange); color: white; }
+.btnBook {
+  background: linear-gradient(90deg,#7c3aed,#6d28d9); color: white; border: none;
+  font-size: 11px; font-weight: 700; padding: 8px 10px; border-radius: 8px;
+  cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0;
+}
+.btnSave {
+  background: white; border: 1.5px solid var(--border); color: #6b7280;
+  font-size: 15px; padding: 6px 9px; border-radius: 8px;
+  cursor: pointer; font-family: inherit; transition: all .15s; line-height: 1;
+  margin-left: auto; flex-shrink: 0;
+}
+.btnSave:hover { border-color: var(--orange); background: #fff8f3; }
+.btnSaved { background: #fff8f3; border-color: var(--orange); color: var(--orange); }
+.btnSave:disabled { opacity: 0.5; cursor: default; }
+
+@media (max-width: 480px) {
+  .body    { padding: 12px 12px 8px; gap: 10px; }
+  .actions { padding: 0 12px 12px; gap: 5px; }
+  .photo   { width: 52px; height: 52px; }
+  .name    { max-width: 100%; font-size: 13px; white-space: normal; overflow: visible; text-overflow: unset; }
+  .info    { min-width: 0; flex: 1; }
+  .btnCall, .btnWA, .btnQuote, .btnBook { padding: 8px 10px; font-size: 11px; }
+  .offerStrip { padding: 5px 10px; }
+  .offerText  { font-size: 10px; }
+  .loc        { flex-wrap: wrap; }
+  .statusRow  { flex-wrap: wrap; }
+}

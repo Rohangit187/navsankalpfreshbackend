@@ -1,0 +1,43 @@
+.overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 24px;
+}
+.modal {
+  background: white; border-radius: 20px; padding: 32px 28px 24px;
+  width: 100%; max-width: 360px; text-align: center; position: relative;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.18);
+}
+.closeBtn {
+  position: absolute; top: 14px; right: 16px;
+  background: none; border: none; font-size: 16px; color: var(--muted);
+  cursor: pointer; padding: 4px 6px; border-radius: 6px;
+}
+.closeBtn:hover { background: var(--light); }
+.icon { font-size: 36px; margin-bottom: 10px; }
+.title { font-size: 17px; font-weight: 800; color: var(--navy); margin-bottom: 6px; }
+.sub   { font-size: 12px; color: var(--muted); margin-bottom: 22px; line-height: 1.6; }
+
+.btnGoogle {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: white; border: 2px solid #e5e7eb; color: var(--navy);
+  font-size: 13px; font-weight: 700; padding: 11px 18px; border-radius: 10px;
+  cursor: pointer; font-family: inherit; margin-bottom: 10px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.btnGoogle:hover:not(:disabled) { border-color: #4285F4; box-shadow: 0 2px 8px rgba(66,133,244,.15); }
+.btnGoogle:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btnEmail {
+  width: 100%; background: var(--navy); color: white;
+  font-size: 13px; font-weight: 700; padding: 11px 18px; border-radius: 10px;
+  border: none; cursor: pointer; font-family: inherit; margin-bottom: 10px;
+  transition: opacity .15s;
+}
+.btnEmail:hover { opacity: 0.88; }
+
+.btnCancel {
+  width: 100%; background: none; border: none;
+  font-size: 12px; color: var(--muted); cursor: pointer; font-family: inherit;
+  padding: 8px; border-radius: 8px;
+}
+.btnCancel:hover { background: var(--light); }

@@ -1,0 +1,18 @@
+.page { max-width: 1280px; margin: 0 auto; padding: 16px 24px; }
+.skel {
+  background: linear-gradient(90deg,#f0f2f5 25%,#e8ecf0 50%,#f0f2f5 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 14px;
+}
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+.photos { display: flex; gap: 6px; margin-bottom: 14px; }
+.mainPhoto { flex: 2; height: 200px; }
+.sidePhotos { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.sidePhoto { flex: 1; min-height: 96px; }
+.grid { display: grid; grid-template-columns: 1fr 280px; gap: 14px; }
+.card { height: 360px; margin-bottom: 12px; }
+.cardSm { height: 200px; }
+.sidebar { height: 300px; border-radius: 14px; }
+@media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } .sidebar { display: none; } }
+@media (max-width: 768px)  { .page { padding: 12px; } .photos { flex-direction: column; } .mainPhoto { height: 160px; flex: none; } .sidePhotos { display: none; } }

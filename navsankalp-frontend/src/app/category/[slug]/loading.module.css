@@ -1,0 +1,16 @@
+.page { max-width: 800px; margin: 0 auto; padding: 20px 24px; }
+.skel {
+  background: linear-gradient(90deg,#f0f2f5 25%,#e8ecf0 50%,#f0f2f5 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 10px;
+}
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+.header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.icon   { width: 56px; height: 56px; border-radius: 14px; flex-shrink: 0; }
+.title  { height: 22px; width: 180px; margin-bottom: 8px; }
+.sub    { height: 14px; width: 120px; }
+.pills  { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.pill   { height: 28px; width: 80px; border-radius: 20px; }
+.list   { display: flex; flex-direction: column; gap: 10px; }
+.card   { height: 90px; }
