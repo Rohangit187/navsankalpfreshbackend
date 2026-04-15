@@ -110,30 +110,47 @@
     margin-top: 0;
     padding-bottom: 76px;
   }
-  .container { padding: 28px 16px 20px; }
+  .container { padding: 20px 16px 12px; }
   .grid {
     grid-template-columns: 1fr 1fr;
-    gap: 24px;
+    gap: 16px 20px;
+    padding-bottom: 16px;
   }
   .brand {
     grid-column: 1 / -1;
-  }
-  /* hide duplicate social icons in brand on mobile — bottom bar shows them */
-  .social { display: none; }
-  .bottom {
+    display: flex;
     flex-direction: column;
+    gap: 4px;
+  }
+  .logoRow { margin-bottom: 0; }
+  .logoImg { height: 36px; }
+  .tagline {
+    font-size: 11px;
+    margin: 0;
+    color: rgba(255,255,255,0.55);
+    font-style: italic;
+    letter-spacing: 0.02em;
+  }
+  /* social icons in a row below tagline */
+  .social {
+    display: flex;
     gap: 8px;
+    margin-top: 6px;
+  }
+  .socialLink {
+    width: 28px;
+    height: 28px;
+  }
+  .socialLink svg { width: 14px; height: 14px; }
+  .col { gap: 6px; }
+  .colTitle { font-size: 9px; margin-bottom: 2px; }
+  .link { font-size: 11px; }
+  /* hide duplicate social in bottom bar */
+  .bottomSocial { display: none; }
+  .bottom {
+    padding-top: 12px;
+    font-size: 10px;
+    justify-content: center;
     text-align: center;
   }
-  .bottomSocial {
-    justify-content: center;
-  }
-  .logoImg { height: 40px; }
-  .colTitle { font-size: 10px; }
-  .link { font-size: 12px; }
-  .tagline { font-size: 11px; max-width: 100%; }
-}
-
-@media (max-width: 360px) {
-  .grid { grid-template-columns: 1fr; }
 }
