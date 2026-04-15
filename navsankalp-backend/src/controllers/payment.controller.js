@@ -275,8 +275,45 @@ const initiatePayment = async (req, res) => {
 
     if (finalAmount < 0) finalAmount = 0;
 
-    const amountPaise = Math.round(finalAmount * 100);
     const merchantTransId = `NS_${Date.now()}_${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+
+    // ── Zero-price shortcut: skip PhonePe entirely ────────────
+    if (finalAmount === 0) {
+      const freePayment = await Payment.create({
+        user: userId,
+        pendingListing: pending._id,
+        plan: plan._id,
+        originalAmount: plan.discountedPrice,
+        discountAmount: discountAmt,
+        amount: 0,
+        merchantTransactionId: merchantTransId,
+        coupon: couponUsed,
+        status: "paid",
+        paidAt: new Date(),
+        description: `Free Listing — ${plan.name}`,
+      });
+      await PendingListing.findByIdAndUpdate(pending._id, {
+        $set: {
+          stage: "payment_initiated",
+          phonepeTransactionId: merchantTransId,
+          paymentAmount: 0,
+        },
+      });
+      if (couponUsed) {
+        await Coupon.findOneAndUpdate(
+          { code: couponUsed },
+          {
+            $inc: { usedCount: 1 },
+            ...(userId ? { $addToSet: { usedBy: userId } } : {}),
+          },
+        );
+      }
+      const listing = await _convertToListing(pending, freePayment);
+      return res.json({ success: true, free: true, listingId: listing?._id || null });
+    }
+    // ─────────────────────────────────────────────────────────
+
+    const amountPaise = Math.round(finalAmount * 100);
     const callbackUrl = `${BACKEND_URL}/api/payments/callback`;
     const redirectUrl = `${FRONTEND_URL}/payment-status?txn=${merchantTransId}`;
 

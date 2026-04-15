@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: 'Commit SHA to deploy (leave empty for latest)'
+        required: false
+        default: ''
 
 jobs:
   deploy:
@@ -21,7 +27,13 @@ jobs:
             cd ~/Navsankalp
 
             echo "--- Pulling latest code ---"
-            git pull origin main
+            git fetch origin
+            if [ -n "${{ github.event.inputs.commit_sha }}" ]; then
+              echo "--- Rolling back to ${{ github.event.inputs.commit_sha }} ---"
+              git checkout ${{ github.event.inputs.commit_sha }}
+            else
+              git reset --hard origin/main
+            fi
 
             echo "--- Installing backend dependencies ---"
             cd navsankalp-backend

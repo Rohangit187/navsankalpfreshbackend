@@ -265,7 +265,12 @@ export default function ListYourBusinessPage() {
         pendingId,
         couponCode: couponResult ? couponCode : undefined,
       });
-      if (data.redirectUrl) {
+      if (data.free) {
+        // Zero-price plan — listing created directly, no payment needed
+        toast.success("Listing submitted! Redirecting to your dashboard...");
+        SS.clear();
+        window.location.href = "/owner/dashboard";
+      } else if (data.redirectUrl) {
         window.location.href = data.redirectUrl;
       } else {
         toast.error("Could not initiate payment");
@@ -725,7 +730,7 @@ export default function ListYourBusinessPage() {
             </div>
 
             <button className={`${styles.btnPrimary} ${styles.btnPay}`} onClick={handlePay} disabled={paying}>
-              {paying ? "Redirecting to PhonePe..." : `Pay ₹${finalPrice.toLocaleString()} →`}
+              {paying ? (finalPrice === 0 ? "Submitting..." : "Redirecting to PhonePe...") : (finalPrice === 0 ? "Submit for Free →" : `Pay ₹${finalPrice.toLocaleString()} →`)}
             </button>
 
             <div className={styles.guarantee}>
