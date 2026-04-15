@@ -1,7 +1,7 @@
 const Review  = require('../models/Review')
 const Listing = require('../models/Listing')
 const User    = require('../models/User')
-const { uploadToR2 } = require('../middleware/upload')
+const { uploadToStorage } = require('../middleware/upload')
 const { mail }       = require('../config/email')
 
 // GET /api/listings/:id/reviews
@@ -54,7 +54,7 @@ const createReview = async (req, res) => {
     if (existing) return res.status(400).json({ error: 'You already reviewed this listing' })
 
     const photos = req.files?.length
-      ? await Promise.all(req.files.map((f) => uploadToR2(f, 'reviews')))
+      ? await Promise.all(req.files.map((f) => uploadToStorage(f, 'reviews')))
       : []
 
     const review = await Review.create({

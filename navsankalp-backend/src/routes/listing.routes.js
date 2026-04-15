@@ -115,7 +115,7 @@ router.put('/:id',
   updateListing
 )
 // Owner can set/clear offer on their own listing (with optional image upload)
-const { uploadToR2: uploadToStorage } = require('../middleware/upload')
+const { uploadToStorage } = require('../middleware/upload')
 router.put('/:id/offer', verifyToken, verifyRole('owner', 'admin'), uploadLarge.single('offerImage'), async (req, res) => {
   try {
     const Listing = require('../models/Listing')

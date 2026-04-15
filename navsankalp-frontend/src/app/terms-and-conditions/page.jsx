@@ -77,11 +77,15 @@ export default function TermsPage() {
 
           <section className={styles.section}>
             <h2>5. Payments and Fees</h2>
-            <p>
-              Navsankalp charges onboarding or listing fees from businesses. All
-              payments made are strictly non-refundable. Payments are processed
-              through secure third-party payment providers.
-            </p>
+            <ul>
+              <li>Navsankalp charges a one-time business onboarding fee for listing businesses on the platform.</li>
+              <li>This onboarding fee is applicable for showcasing your business profile, including your business details, services, and visibility.</li>
+              <li>Once onboarded, your business profile will remain active, subject to compliance with platform policies.</li>
+              <li>Currently, additional services such as the booking system and lead notifications are provided free of cost by the company.</li>
+              <li>If your business receives leads or booking requests, you will be notified accordingly.</li>
+              <li>All payments made are strictly non-refundable.</li>
+              <li>Payments are processed through secure third-party payment providers.</li>
+            </ul>
           </section>
 
           <section className={styles.section}>

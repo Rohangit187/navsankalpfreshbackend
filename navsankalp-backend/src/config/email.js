@@ -46,9 +46,15 @@ const mail = {
     return sendEmail({ to, subject, html });
   },
 
-  /** OTP code via email */
+  /** OTP code via email — login / signup */
   otpEmail: ({ to, name, otp }) => {
     const { subject, html } = templates.otpEmail({ name, otp });
+    return sendEmail({ to, subject, html });
+  },
+
+  /** OTP code via email — add / verify phone number */
+  addPhoneOtp: ({ to, name, otp, phone }) => {
+    const { subject, html } = templates.addPhoneOtp({ name, otp, phone });
     return sendEmail({ to, subject, html });
   },
 

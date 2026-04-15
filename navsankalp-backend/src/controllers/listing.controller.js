@@ -1,6 +1,6 @@
 const Listing  = require('../models/Listing')
 const { redisClient } = require('../config/redis')
-const { uploadToR2, deleteFromR2 } = require('../middleware/upload')
+const { uploadToStorage, deleteFromStorage } = require('../middleware/upload')
 const { CATEGORIES } = require('../data/categories')
 const { getSynonymCategory } = require('../data/synonyms')
 const { fuzzySearchBusinesses, fuzzySearchCategories, didYouMean, invalidateFuzzyCache } = require('../utils/fuzzySearch')
@@ -371,7 +371,7 @@ const createListing = async (req, res) => {
 
     if (req.files?.length) {
       data.photos = await Promise.all(
-        req.files.map(async (f) => ({ url: await uploadToR2(f, 'listings'), caption: '' }))
+        req.files.map(async (f) => ({ url: await uploadToStorage(f, 'listings'), caption: '' }))
       )
     }
 
@@ -402,7 +402,7 @@ const updateListing = async (req, res) => {
 
     if (req.files?.length) {
       const newPhotos = await Promise.all(
-        req.files.map(async (f) => ({ url: await uploadToR2(f, 'listings'), caption: '' }))
+        req.files.map(async (f) => ({ url: await uploadToStorage(f, 'listings'), caption: '' }))
       )
       req.body.photos = [...(listing.photos || []), ...newPhotos]
     }
@@ -438,7 +438,7 @@ const deletePhoto = async (req, res) => {
     const listing = await Listing.findOne({ _id: req.params.id, owner: req.user._id })
     if (!listing) return res.status(404).json({ error: 'Listing not found' })
 
-    await deleteFromR2(photoUrl)
+    await deleteFromStorage(photoUrl)
     listing.photos = listing.photos.filter((p) => p.url !== photoUrl)
     await listing.save()
     await invalidateListingCache(req.params.id)

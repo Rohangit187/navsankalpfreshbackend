@@ -3,9 +3,10 @@
  * Brand colours: Navy #1B3A6B · Orange #E8763A · Green #16a34a
  */
 
-const APP_NAME = process.env.APP_NAME || "Nav Sankalp";
+const APP_NAME = process.env.APP_NAME || "Navsankalp";
 const APP_URL = process.env.FRONTEND_URL || "http://localhost:3000";
 const YEAR = new Date().getFullYear();
+const LOGO_URL = `${APP_URL}/logo2.png`;
 
 // ── Shared layout wrapper ──────────────────────────────────
 const wrap = (title, bodyHtml) => `
@@ -21,10 +22,17 @@ const wrap = (title, bodyHtml) => `
     <tr><td align="center">
       <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(27,58,107,0.08);">
 
-        <!-- Header -->
+        <!-- Header with logo -->
         <tr>
-          <td style="background:#1B3A6B;padding:24px 32px;text-align:center;">
-            <span style="font-size:22px;font-weight:800;color:#fff;letter-spacing:-0.5px;">
+          <td style="background:#1B3A6B;padding:20px 32px;text-align:center;">
+            <img
+              src="${LOGO_URL}"
+              alt="Nav Sankalp"
+              width="140"
+              style="display:inline-block;height:auto;max-height:56px;object-fit:contain;"
+              onerror="this.style.display='none';document.getElementById('logoText').style.display='inline';"
+            />
+            <span id="logoText" style="display:none;font-size:22px;font-weight:800;color:#fff;letter-spacing:-0.5px;">
               Nav <span style="color:#E8763A;">Sankalp</span>
             </span>
           </td>
@@ -40,7 +48,7 @@ const wrap = (title, bodyHtml) => `
           <td style="background:#f8fafc;border-top:1px solid #e5e7eb;padding:18px 32px;text-align:center;">
             <p style="margin:0;font-size:11px;color:#9ca3af;">
               © ${YEAR} ${APP_NAME} · <a href="${APP_URL}" style="color:#E8763A;text-decoration:none;">Visit Site</a>
-              · <a href="${APP_URL}/contact" style="color:#9ca3af;text-decoration:none;">Support</a>
+              · <a href="${APP_URL}/help" style="color:#9ca3af;text-decoration:none;">Support</a>
             </p>
             <p style="margin:6px 0 0;font-size:10px;color:#d1d5db;">
               You are receiving this because you have an account on ${APP_NAME}.
@@ -73,25 +81,27 @@ const heading = (text) =>
 const sub = (text) =>
   `<p style="margin:0 0 18px;font-size:13px;color:#6b7280;">${text}</p>`;
 
+const body = (text) =>
+  `<p style="font-size:13px;color:#374151;line-height:1.7;margin:0 0 10px;">${text}</p>`;
+
 // ── 1. Welcome (new user signup) ──────────────────────────
 const welcome = ({ name }) => ({
-  subject: `Welcome to ${APP_NAME}! 🎉`,
+  subject: `Welcome to ${APP_NAME}`,
   html: wrap(
     `Welcome to ${APP_NAME}`,
     `
-    ${heading(`Hi ${name}, welcome aboard! 👋`)}
-    ${sub(`You've successfully joined ${APP_NAME} — your local business discovery platform.`)}
-    <p style="font-size:13px;color:#374151;line-height:1.7;margin:0 0 10px;">
-      Here's what you can do:
-    </p>
+    ${heading(`Welcome to ${APP_NAME}`)}
+    ${sub(`Hi ${name},`)}
+    ${body(`We are pleased to have you on board. ${APP_NAME} helps you easily find businesses and book services as per your convenience.`)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin:0 0 10px;">You can now:</p>
     <ul style="font-size:13px;color:#374151;line-height:2;padding-left:20px;margin:0 0 18px;">
-      <li>🔍 Search &amp; discover local businesses near you</li>
-      <li>📅 Book appointments online</li>
-      <li>⭐ Leave reviews for businesses you've visited</li>
-      <li>🔖 Save your favourite businesses</li>
-      <li>🏪 List your own business for free</li>
+      <li>Search and discover nearby businesses</li>
+      <li>Book appointments with ease</li>
+      <li>Explore verified business listings</li>
     </ul>
-    ${btn("Explore Businesses", APP_URL)}
+    <p style="font-size:13px;color:#374151;margin:0 0 4px;">Start exploring now:</p>
+    ${btn("Visit Navsankalp", APP_URL)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Best regards,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -102,16 +112,19 @@ const loginNotification = ({ name, time, ip }) => ({
   html: wrap(
     "Login Notification",
     `
-    ${heading("New sign-in detected")}
-    ${sub(`Hi ${name}, a new login was recorded for your account.`)}
+    ${heading("New Login Detected")}
+    ${sub(`Hi ${name},`)}
+    ${body("We noticed a new login to your account.")}
+    ${body("Details:")}
     ${infoTable(`
       ${infoRow("Time", time)}
       ${infoRow("IP Address", ip || "Unknown")}
     `)}
-    <p style="font-size:12px;color:#6b7280;margin-top:16px;line-height:1.6;">
-      If this was you, no action needed. If you didn't sign in, please contact support immediately.
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      If this was you, no action is required.<br/>
+      If not, please contact support immediately.
     </p>
-    ${btn("Secure My Account", `${APP_URL}/contact`, "#1B3A6B")}
+    <p style="font-size:13px;color:#374151;margin-top:16px;">Regards,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -126,23 +139,26 @@ const bookingReceived = ({
   time,
   notes,
 }) => ({
-  subject: `📅 New booking request — ${listingName}`,
+  subject: `New Booking Request — ${listingName}`,
   html: wrap(
     "New Booking Request",
     `
-    ${heading("New Booking Request!")}
-    ${sub(`Hi ${ownerName}, you have a new appointment request for <strong>${listingName}</strong>.`)}
+    ${heading("New Booking Request")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body(`You have received a new booking request through ${APP_NAME}.`)}
+    ${body("Details:")}
     ${infoTable(`
-      ${infoRow("Customer", customerName)}
+      ${infoRow("Customer Name", customerName)}
       ${infoRow("Phone", customerPhone)}
       ${infoRow("Date", date)}
       ${infoRow("Time", time)}
       ${notes ? infoRow("Notes", notes) : ""}
     `)}
-    <p style="font-size:12px;color:#6b7280;margin-top:16px;">
-      Please confirm or reject from your owner dashboard.
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      Please accept or reject the request from your dashboard.
     </p>
     ${btn("Open Dashboard", `${APP_URL}/owner/dashboard`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -155,22 +171,25 @@ const bookingConfirmed = ({
   time,
   address,
 }) => ({
-  subject: `✅ Booking confirmed — ${listingName}`,
+  subject: `Booking Confirmed — ${listingName}`,
   html: wrap(
     "Booking Confirmed",
     `
-    ${heading("Your booking is confirmed! ✅")}
-    ${sub(`Hi ${customerName}, great news — your appointment has been confirmed.`)}
+    ${heading("Booking Confirmed")}
+    ${sub(`Hi ${customerName},`)}
+    ${body("Your booking has been successfully confirmed.")}
+    ${body("Details:")}
     ${infoTable(`
       ${infoRow("Business", listingName)}
       ${infoRow("Date", date)}
       ${infoRow("Time", time)}
       ${address ? infoRow("Address", address) : ""}
     `)}
-    <p style="font-size:12px;color:#6b7280;margin-top:16px;">
-      Please arrive 5 minutes early. You can view or cancel from My Bookings.
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      Please arrive a few minutes early.
     </p>
     ${btn("View My Bookings", `${APP_URL}/my-bookings`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you for using ${APP_NAME}.<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -183,22 +202,25 @@ const bookingRejected = ({
   time,
   reason,
 }) => ({
-  subject: `❌ Booking update — ${listingName}`,
+  subject: `Booking Update — ${listingName}`,
   html: wrap(
     "Booking Update",
     `
-    ${heading("Booking could not be confirmed")}
-    ${sub(`Hi ${customerName}, unfortunately your booking request was not accepted.`)}
+    ${heading("Booking Could Not Be Confirmed")}
+    ${sub(`Hi ${customerName},`)}
+    ${body("We regret to inform you that your booking request could not be confirmed.")}
+    ${body("Details:")}
     ${infoTable(`
       ${infoRow("Business", listingName)}
       ${infoRow("Date", date)}
       ${infoRow("Time", time)}
       ${reason ? infoRow("Reason", reason) : ""}
     `)}
-    <p style="font-size:12px;color:#6b7280;margin-top:16px;">
-      You can search for another available slot or try a different business.
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      You may try another time or explore other businesses on ${APP_NAME}.
     </p>
-    ${btn("Find Another Business", APP_URL)}
+    ${btn("Explore Businesses", APP_URL)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Best regards,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -211,56 +233,64 @@ const bookingCancelled = ({
   date,
   time,
 }) => ({
-  subject: `🗑 Booking cancelled — ${listingName}`,
+  subject: `Booking Cancelled — ${listingName}`,
   html: wrap(
     "Booking Cancelled",
     `
-    ${heading("A booking was cancelled")}
-    ${sub(`Hi ${ownerName}, a customer has cancelled their appointment at <strong>${listingName}</strong>.`)}
+    ${heading("Booking Cancelled")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body("A customer has cancelled their booking.")}
+    ${body("Details:")}
     ${infoTable(`
       ${infoRow("Customer", customerName)}
       ${infoRow("Date", date)}
       ${infoRow("Time", time)}
     `)}
-    ${btn("View Dashboard", `${APP_URL}/owner/dashboard`, "#6b7280")}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      Please check your dashboard for updates.
+    </p>
+    ${btn("View Dashboard", `${APP_URL}/owner/dashboard`, "#1B3A6B")}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Regards,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
 
 // ── 7. Listing approved — to owner ────────────────────────
 const listingApproved = ({ ownerName, listingName, listingId }) => ({
-  subject: `🎉 Your listing is live — ${listingName}`,
+  subject: `Listing Approved — ${listingName} is now live`,
   html: wrap(
     "Listing Approved",
     `
-    ${heading("Your listing is approved! 🎉")}
-    ${sub(`Hi ${ownerName}, great news — <strong>${listingName}</strong> has been reviewed and is now live on ${APP_NAME}.`)}
-    <p style="font-size:13px;color:#374151;line-height:1.7;margin:0 0 18px;">
-      Customers can now find you, call you, book appointments, and leave reviews.
-      Share your listing to start getting more enquiries!
-    </p>
+    ${heading("Listing Approved")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body(`Your listing <strong>${listingName}</strong> has been approved and is now live on ${APP_NAME}.`)}
+    ${body("Customers can now find your business and book your services.")}
     ${btn("View My Listing", `${APP_URL}/listing/${listingId}`)}
     &nbsp;
     ${btn("Owner Dashboard", `${APP_URL}/owner/dashboard`, "#1B3A6B")}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Best wishes,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
 
 // ── 8. Listing rejected — to owner ────────────────────────
 const listingRejected = ({ ownerName, listingName, reason }) => ({
-  subject: `Action required — ${listingName} listing`,
+  subject: `Listing Update — ${listingName}`,
   html: wrap(
-    "Listing Review",
+    "Listing Update",
     `
-    ${heading("Listing needs updates")}
-    ${sub(`Hi ${ownerName}, your listing <strong>${listingName}</strong> could not be approved at this time.`)}
+    ${heading("Listing Could Not Be Approved")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body(`Your listing <strong>${listingName}</strong> could not be approved.`)}
+    ${body("Reason:")}
     ${infoTable(`
       ${infoRow("Reason", reason || "Does not meet our listing guidelines")}
     `)}
     <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
-      Please update your listing and resubmit. Our team will review it again within 24 hours.
+      Please update the details and resubmit for approval.
     </p>
     ${btn("Edit My Listing", `${APP_URL}/owner/dashboard`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -274,22 +304,25 @@ const newLead = ({
   contactPhone,
   message,
 }) => ({
-  subject: `📋 New ${leadType} enquiry — ${listingName}`,
+  subject: `New Enquiry — ${listingName}`,
   html: wrap(
-    "New Lead",
+    "New Enquiry",
     `
-    ${heading(`New ${leadType} enquiry! 📋`)}
-    ${sub(`Hi ${ownerName}, someone is interested in <strong>${listingName}</strong>.`)}
+    ${heading("New Enquiry Received")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body(`You have received a new enquiry from a potential customer.`)}
+    ${body("Details:")}
     ${infoTable(`
-      ${infoRow("Type", leadType.charAt(0).toUpperCase() + leadType.slice(1))}
-      ${infoRow("From", contactName || "Anonymous")}
+      ${leadType ? infoRow("Type", leadType.charAt(0).toUpperCase() + leadType.slice(1)) : ""}
+      ${infoRow("Name", contactName || "Anonymous")}
       ${contactPhone ? infoRow("Phone", contactPhone) : ""}
       ${message ? infoRow("Message", message) : ""}
     `)}
-    <p style="font-size:12px;color:#6b7280;margin-top:16px;">
-      Respond quickly — businesses that reply within 1 hour get 3× more bookings.
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      We recommend responding promptly to maximize conversions.
     </p>
     ${btn("Respond in Dashboard", `${APP_URL}/owner/dashboard`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Best regards,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -303,62 +336,95 @@ const newReview = ({
   comment,
   listingId,
 }) => ({
-  subject: `⭐ New ${rating}-star review on ${listingName}`,
+  subject: `New Review on ${listingName}`,
   html: wrap(
     "New Review",
     `
-    ${heading(`You received a ${rating}★ review!`)}
-    ${sub(`Hi ${ownerName}, <strong>${reviewerName}</strong> left a review on <strong>${listingName}</strong>.`)}
-    <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px 16px;margin-top:16px;">
-      <div style="color:#E8763A;font-size:18px;margin-bottom:6px;">${"★".repeat(rating)}${"☆".repeat(5 - rating)}</div>
-      <p style="margin:0;font-size:13px;color:#374151;font-style:italic;">"${comment || "No comment provided."}"</p>
-    </div>
-    <p style="font-size:12px;color:#6b7280;margin-top:14px;">
-      You can reply to this review from your listing page.
+    ${heading("New Review Received")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body(`You have received a new review on <strong>${listingName}</strong>.`)}
+    ${body("Details:")}
+    ${infoTable(`
+      ${infoRow("Reviewer", reviewerName)}
+      ${infoRow("Rating", `${rating}/5`)}
+      ${comment ? infoRow("Comment", `"${comment}"`) : ""}
+    `)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      You can respond to this review from your dashboard.
     </p>
     ${btn("View & Reply", `${APP_URL}/listing/${listingId}`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Regards,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
 
-// ── 11. OTP / verification email ─────────────────────────
+// ── 11. OTP — login / signup via email ────────────────────
 const otpEmail = ({ name, otp, expiresMinutes = 10 }) => ({
   subject: `${otp} is your ${APP_NAME} verification code`,
   html: wrap(
-    "Verify Your Account",
+    "Verification Code",
     `
-    ${heading("Your verification code")}
-    ${sub(`Hi${name ? ` ${name}` : ""}, use the code below to verify your account.`)}
-    <div style="text-align:center;margin:24px 0;">
-      <span style="display:inline-block;background:#1B3A6B;color:#fff;font-size:32px;font-weight:800;letter-spacing:10px;padding:14px 28px;border-radius:12px;">${otp}</span>
+    ${heading("Your Verification Code")}
+    ${sub(`Hi ${name ? name : "there"},`)}
+    ${body("Use the code below to verify your identity. Do not share it with anyone.")}
+    <div style="text-align:center;margin:28px 0;">
+      <span style="display:inline-block;background:#1B3A6B;color:#fff;font-size:36px;font-weight:800;letter-spacing:12px;padding:16px 32px;border-radius:12px;font-family:'Courier New',monospace;">${otp}</span>
     </div>
     <p style="font-size:12px;color:#6b7280;text-align:center;margin:0;">
-      This code expires in <strong>${expiresMinutes} minutes</strong>. Do not share it with anyone.
+      This code expires in <strong>${expiresMinutes} minutes</strong>.
     </p>
+    <p style="font-size:12px;color:#ef4444;text-align:center;margin:10px 0 0;">
+      Never share this code with anyone, including ${APP_NAME} staff.
+    </p>
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
 
-// ── 12. Password reset ────────────────────────────────────
+// ── 12. OTP — add / verify phone number ───────────────────
+const addPhoneOtp = ({ name, otp, phone, expiresMinutes = 10 }) => ({
+  subject: `${otp} — Verify your phone number on ${APP_NAME}`,
+  html: wrap(
+    "Verify Phone Number",
+    `
+    ${heading("Verify Your Phone Number")}
+    ${sub(`Hi ${name ? name : "there"},`)}
+    ${body(`You requested to add the number <strong>${phone}</strong> to your ${APP_NAME} account. Use the code below to confirm.`)}
+    <div style="text-align:center;margin:28px 0;">
+      <span style="display:inline-block;background:#1B3A6B;color:#fff;font-size:36px;font-weight:800;letter-spacing:12px;padding:16px 32px;border-radius:12px;font-family:'Courier New',monospace;">${otp}</span>
+    </div>
+    <p style="font-size:12px;color:#6b7280;text-align:center;margin:0;">
+      This code expires in <strong>${expiresMinutes} minutes</strong>.
+    </p>
+    <p style="font-size:12px;color:#ef4444;text-align:center;margin:10px 0 0;">
+      If you did not request this, please ignore this email.
+    </p>
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 13. Password reset ────────────────────────────────────
 const passwordReset = ({ name, resetUrl }) => ({
-  subject: `Reset your ${APP_NAME} password`,
+  subject: `Reset Your ${APP_NAME} Password`,
   html: wrap(
     "Password Reset",
     `
-    ${heading("Password reset request")}
-    ${sub(`Hi ${name}, we received a request to reset your password.`)}
-    <p style="font-size:13px;color:#374151;line-height:1.7;margin:0 0 4px;">
-      Click the button below. This link expires in <strong>1 hour</strong>.
+    ${heading("Password Reset Request")}
+    ${sub(`Hi ${name},`)}
+    ${body("We received a request to reset your password.")}
+    ${body("Click below to reset your password:")}
+    ${btn("Reset Password", resetUrl)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      This link will expire in <strong>1 hour</strong>.<br/>
+      If you did not request this, please ignore this email.
     </p>
-    ${btn("Reset My Password", resetUrl)}
-    <p style="font-size:11px;color:#9ca3af;margin-top:16px;">
-      If you didn't request a password reset, you can safely ignore this email.
-    </p>
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Best regards,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
 
-// ── Admin: new paid listing pending approval ───────────────
+// ── 14. Admin: new paid listing pending approval ───────────────
 const newListingPaid = ({
   listingName,
   ownerName,
@@ -367,20 +433,26 @@ const newListingPaid = ({
   amount,
   adminUrl,
 }) => ({
-  subject: `💰 New paid listing — ${listingName} (pending approval)`,
+  subject: `New Paid Listing Submitted — ${listingName}`,
   html: wrap(
     "New Paid Listing",
     `
-    ${heading("New premium listing received 💰")}
-    ${sub(`A business owner just completed payment and is awaiting approval.`)}
+    ${heading("New Paid Listing Submitted")}
+    ${sub("Hi Admin,")}
+    ${body(`A new paid listing has been submitted on ${APP_NAME}.`)}
+    ${body("Details:")}
     ${infoTable(`
       ${infoRow("Business", listingName)}
       ${infoRow("Owner", ownerName || "Unknown")}
       ${infoRow("Phone", ownerPhone || "—")}
       ${infoRow("Plan", planName || "—")}
-      ${infoRow("Amount paid", amount ? `₹${amount.toLocaleString()}` : "—")}
+      ${infoRow("Amount Paid", amount ? `₹${amount.toLocaleString()}` : "—")}
     `)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      Please review and approve it at your earliest convenience.
+    </p>
     ${btn("Review in Admin Panel", adminUrl || `${APP_URL}/admin`, "#1B3A6B")}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
   `,
   ),
 });
@@ -397,6 +469,7 @@ module.exports = {
   newLead,
   newReview,
   otpEmail,
+  addPhoneOtp,
   passwordReset,
   newListingPaid,
 };
