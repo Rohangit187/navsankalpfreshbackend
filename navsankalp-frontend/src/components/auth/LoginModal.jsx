@@ -6,11 +6,11 @@ import styles from "./LoginModal.module.css";
 
 export default function LoginModal({ onClose, onSuccess, title = "Login to continue" }) {
   const { loginWithGoogle, sendOTP, verifyOTP, completeProfile } = useAuth();
-  const [phone, setPhone]   = useState("");
+  const [email, setEmail]   = useState("");
   const [otp, setOtp]       = useState("");
   const [name, setName]     = useState("");
   const [devOtp, setDevOtp] = useState("");
-  const [step, setStep]     = useState("phone"); // phone | otp | name
+  const [step, setStep]     = useState("email"); // email | otp | name
   const [countdown, setCountdown] = useState(0);
   const [loading, setLoading]     = useState(false);
   const overlayRef = useRef(null);
@@ -48,13 +48,16 @@ export default function LoginModal({ onClose, onSuccess, title = "Login to conti
   };
 
   const handleSendOTP = async () => {
-    if (!phone || phone.length < 10) { toast.error("Enter valid 10-digit number"); return; }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast.error("Enter a valid email address");
+      return;
+    }
     setLoading(true);
     try {
-      const res = await sendOTP(phone);
+      const res = await sendOTP(email.trim().toLowerCase());
       setStep("otp");
       setCountdown(30);
-      if (res?.devOtp) setDevOtp(res.devOtp); // dev mode — backend returns devOtp in NODE_ENV=development
+      if (res?.devOtp) setDevOtp(res.devOtp);
     } catch (err) {
       toast.error(err.message || "Failed to send OTP");
     } finally {
@@ -63,10 +66,10 @@ export default function LoginModal({ onClose, onSuccess, title = "Login to conti
   };
 
   const handleVerifyOTP = async () => {
-    if (!otp || otp.length < 4) { toast.error("Enter OTP"); return; }
+    if (!otp || otp.length < 6) { toast.error("Enter 6-digit OTP"); return; }
     setLoading(true);
     try {
-      const res = await verifyOTP(phone, otp);
+      const res = await verifyOTP(email.trim().toLowerCase(), otp);
       if (res?.isNewUser) {
         setStep("name");
       } else {
@@ -84,7 +87,7 @@ export default function LoginModal({ onClose, onSuccess, title = "Login to conti
     if (!name.trim()) { toast.error("Enter your name"); return; }
     setLoading(true);
     try {
-      const res = await completeProfile(phone, name);
+      const res = await completeProfile(email.trim().toLowerCase(), name);
       toast.success("Welcome to Nav Sankalp!");
       onSuccess(res?.user);
     } catch (err) {
@@ -114,17 +117,14 @@ export default function LoginModal({ onClose, onSuccess, title = "Login to conti
 
         <div className={styles.divRow}><div className={styles.divLine}/><span className={styles.divText}>or</span><div className={styles.divLine}/></div>
 
-        {/* Phone OTP */}
-        {step === "phone" && (
+        {/* Email OTP */}
+        {step === "email" && (
           <div>
-            <label className={styles.label}>Mobile Number</label>
-            <div className={styles.phoneRow}>
-              <span className={styles.code}>+91</span>
-              <input className={styles.input} type="tel" maxLength={10} placeholder="10-digit number"
-                value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g,"").slice(0,10))}
-                onKeyDown={e => e.key === "Enter" && handleSendOTP()} autoFocus />
-            </div>
-            <button className={styles.btn} onClick={handleSendOTP} disabled={loading || phone.length < 10}>
+            <label className={styles.label}>Email Address</label>
+            <input className={styles.input} type="email" placeholder="you@example.com"
+              value={email} onChange={e => setEmail(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleSendOTP()} autoFocus />
+            <button className={styles.btn} onClick={handleSendOTP} disabled={loading || !email.trim()}>
               {loading ? "Sending..." : "Send OTP →"}
             </button>
           </div>
@@ -132,12 +132,12 @@ export default function LoginModal({ onClose, onSuccess, title = "Login to conti
 
         {step === "otp" && (
           <div>
-            <label className={styles.label}>Enter OTP sent to +91 {phone}</label>
+            <label className={styles.label}>Enter OTP sent to {email}</label>
             {devOtp && <p className={styles.devOtp}>Dev OTP: <strong>{devOtp}</strong></p>}
             <input className={styles.input} type="tel" maxLength={6} placeholder="6-digit OTP"
               value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g,"").slice(0,6))}
               onKeyDown={e => e.key === "Enter" && handleVerifyOTP()} autoFocus />
-            <button className={styles.btn} onClick={handleVerifyOTP} disabled={loading || otp.length < 4}>
+            <button className={styles.btn} onClick={handleVerifyOTP} disabled={loading || otp.length < 6}>
               {loading ? "Verifying..." : "Verify OTP →"}
             </button>
             <div className={styles.resendRow}>
@@ -145,7 +145,7 @@ export default function LoginModal({ onClose, onSuccess, title = "Login to conti
                 ? <span className={styles.resendWait}>Resend in {countdown}s</span>
                 : <button className={styles.resendBtn} onClick={() => { setOtp(""); setDevOtp(""); handleSendOTP(); }}>Resend OTP</button>
               }
-              <button className={styles.changeBtn} onClick={() => { setStep("phone"); setOtp(""); }}>Change number</button>
+              <button className={styles.changeBtn} onClick={() => { setStep("email"); setOtp(""); }}>Change email</button>
             </div>
           </div>
         )}

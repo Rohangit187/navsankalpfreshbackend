@@ -233,7 +233,6 @@ export default function Navbar() {
   }, []);
 
   const handleSearch = (q = query) => {
-    setShowSearchSug(false);
     if (q.trim()) {
       router.push(
         `/search?q=${encodeURIComponent(q.trim())}&city=${encodeURIComponent(city)}`,

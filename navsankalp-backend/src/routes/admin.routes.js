@@ -79,20 +79,6 @@ router.delete("/reviews/:id", adminDeleteReview); // soft delete review
 // ── Analytics ─────────────────────────────────────────────
 router.get("/analytics", adminAnalytics);
 
-// ── Featured toggle ───────────────────────────────────────
-router.put('/listings/:id/feature', async (req, res) => {
-  try {
-    const Listing = require('../models/Listing')
-    const { featured } = req.body
-    const listing = await Listing.findByIdAndUpdate(
-      req.params.id,
-      { featured: featured ?? true },
-      { new: true }
-    )
-    if (!listing) return res.status(404).json({ error: 'Not found' })
-    res.json({ success: true, featured: listing.featured })
-  } catch (err) { res.status(500).json({ error: err.message }) }
-})
 
 // ── Category Config ────────────────────────────────────────
 router.get("/settings/categories", getAdminCategories);

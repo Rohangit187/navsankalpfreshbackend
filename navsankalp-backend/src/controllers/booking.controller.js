@@ -4,7 +4,7 @@ const User    = require('../models/User')
 const { notify } = require('../config/notify')
 const { mail }   = require('../config/email')
 
-// ── USER ──────────────────────────────────────────────────
+// ── USER ──────────────────────────────────────────────────────
 
 // POST /api/listings/:id/bookings
 const createBooking = async (req, res) => {
@@ -56,9 +56,9 @@ const createBooking = async (req, res) => {
       }).catch(() => {})
     }
     if (req.user.email) {
-      mail.bookingConfirmed({
+      mail.bookingPending({
         to: req.user.email, customerName: contactName, listingName: listing.name,
-        date, time, address,
+        date, time,
       }).catch(() => {})
     }
 
@@ -107,7 +107,7 @@ const cancelBooking = async (req, res) => {
     booking.statusUpdatedBy = req.user._id
     await booking.save()
 
-    // Email owner about cancellation
+    // Email owner and customer about cancellation
     await booking.populate([
       { path: 'listing', select: 'name owner' },
     ])
@@ -118,6 +118,12 @@ const cancelBooking = async (req, res) => {
         customerName: booking.contactName, date: booking.date, time: booking.time,
       }).catch(() => {})
     }
+    if (req.user.email) {
+      mail.bookingCancelledUser({
+        to: req.user.email, customerName: booking.contactName,
+        listingName: booking.listing.name, date: booking.date, time: booking.time,
+      }).catch(() => {})
+    }
 
     res.json({ booking })
   } catch (err) {
@@ -125,7 +131,7 @@ const cancelBooking = async (req, res) => {
   }
 }
 
-// ── OWNER ─────────────────────────────────────────────────
+// ── OWNER ─────────────────────────────────────────────────────
 
 // GET /api/owner/bookings
 const getListingBookings = async (req, res) => {
@@ -213,7 +219,7 @@ const updateBookingStatus = async (req, res) => {
   }
 }
 
-// ── ADMIN ─────────────────────────────────────────────────
+// ── ADMIN ─────────────────────────────────────────────────────
 
 // GET /api/admin/bookings
 const adminGetBookings = async (req, res) => {

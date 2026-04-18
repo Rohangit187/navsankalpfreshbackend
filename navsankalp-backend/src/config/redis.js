@@ -18,7 +18,11 @@ redisClient.on("error", (err) => console.error("Redis error:", err));
 redisClient.on("connect", () => console.log("Redis connected"));
 
 const connectRedis = async () => {
-  await redisClient.connect();
+  try {
+    await redisClient.connect();
+  } catch (err) {
+    console.error("Redis connection failed (non-fatal):", err.message);
+  }
 };
 
 // ── Job queues ────────────────────────────────────────────

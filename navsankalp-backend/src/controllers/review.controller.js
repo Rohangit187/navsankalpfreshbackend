@@ -65,6 +65,13 @@ const createReview = async (req, res) => {
       photos,
     })
 
+    // Update listing rating + reviewCount
+    const allReviews = await Review.find({ listing: req.params.id, isApproved: true, isDeleted: false }).select('rating')
+    const avg = allReviews.length
+      ? Math.round((allReviews.reduce((s, r) => s + r.rating, 0) / allReviews.length) * 10) / 10
+      : 0
+    await Listing.findByIdAndUpdate(req.params.id, { rating: avg, reviewCount: allReviews.length })
+
     await review.populate('user', 'name avatar')
 
     // Email owner about new review
@@ -133,6 +140,13 @@ const deleteReview = async (req, res) => {
     review.deletedAt = new Date()
     review.deletedBy = req.user._id
     await review.save()
+
+    // Recalculate listing rating after deletion
+    const allReviews = await Review.find({ listing: review.listing, isApproved: true, isDeleted: false }).select('rating')
+    const avg = allReviews.length
+      ? Math.round((allReviews.reduce((s, r) => s + r.rating, 0) / allReviews.length) * 10) / 10
+      : 0
+    await Listing.findByIdAndUpdate(review.listing, { rating: avg, reviewCount: allReviews.length })
 
     res.json({ message: 'Review deleted' })
   } catch (err) {

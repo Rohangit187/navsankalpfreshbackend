@@ -26,7 +26,7 @@ router.put("/pending/:id/plan", verifyTokenOptional, selectPlan);
 router.put("/pending/:id/details", verifyTokenOptional, saveListingDetails);
 
 // ── Payment ───────────────────────────────────────────────
-router.post("/initiate", initiatePayment); // logged-in or guest with pendingId
+router.post("/initiate", verifyTokenOptional, initiatePayment); // logged-in or guest with pendingId
 router.post("/callback", paymentCallback); // PhonePe server-to-server callback (no auth)
 router.get("/status/:txnId", checkPaymentStatus); // frontend polls
 

@@ -424,7 +424,148 @@ const passwordReset = ({ name, resetUrl }) => ({
   ),
 });
 
-// ── 14. Admin: new paid listing pending approval ───────────────
+// ── 14. Booking pending — to customer (request received, awaiting owner) ──
+const bookingPending = ({
+  customerName,
+  listingName,
+  date,
+  time,
+}) => ({
+  subject: `Booking Request Received — ${listingName}`,
+  html: wrap(
+    "Booking Request Received",
+    `
+    ${heading("Booking Request Received")}
+    ${sub(`Hi ${customerName},`)}
+    ${body(`We have received your booking request for <strong>${listingName}</strong>. The business owner will review and confirm it shortly.`)}
+    ${body("Details:")}
+    ${infoTable(`
+      ${infoRow("Business", listingName)}
+      ${infoRow("Date", date)}
+      ${infoRow("Time", time)}
+    `)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      You will receive another email once the owner confirms or updates your booking.
+    </p>
+    ${btn("View My Bookings", `${APP_URL}/my-bookings`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you for using ${APP_NAME}.<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 15. Booking cancelled — confirmation to customer ──────────
+const bookingCancelledUser = ({
+  customerName,
+  listingName,
+  date,
+  time,
+}) => ({
+  subject: `Booking Cancelled — ${listingName}`,
+  html: wrap(
+    "Booking Cancelled",
+    `
+    ${heading("Your Booking Has Been Cancelled")}
+    ${sub(`Hi ${customerName},`)}
+    ${body(`Your booking for <strong>${listingName}</strong> has been cancelled as requested.`)}
+    ${body("Details:")}
+    ${infoTable(`
+      ${infoRow("Business", listingName)}
+      ${infoRow("Date", date)}
+      ${infoRow("Time", time)}
+    `)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      You can explore other businesses and book again anytime.
+    </p>
+    ${btn("Explore Businesses", APP_URL)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Best regards,<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 16. Support ticket created — alert to admin ───────────────
+const ticketCreated = ({
+  ticketId,
+  name,
+  email,
+  category,
+  subject: ticketSubject,
+  message,
+}) => ({
+  subject: `New Support Ticket [${ticketId}] — ${ticketSubject}`,
+  html: wrap(
+    "New Support Ticket",
+    `
+    ${heading("New Support Ticket")}
+    ${sub("Hi Admin,")}
+    ${body(`A new support ticket has been submitted on ${APP_NAME}.`)}
+    ${infoTable(`
+      ${infoRow("Ticket ID", ticketId)}
+      ${infoRow("From", name)}
+      ${email ? infoRow("Email", email) : ""}
+      ${infoRow("Category", (category || "general").charAt(0).toUpperCase() + (category || "general").slice(1))}
+      ${infoRow("Subject", ticketSubject)}
+      ${infoRow("Message", message)}
+    `)}
+    ${btn("View in Admin Panel", `${APP_URL}/admin/tickets/${ticketId}`, "#1B3A6B")}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 17. Admin replied to ticket — notify user ─────────────────
+const ticketAdminReply = ({
+  name,
+  ticketId,
+  ticketSubject,
+  replyText,
+}) => ({
+  subject: `Reply to Your Support Ticket [${ticketId}]`,
+  html: wrap(
+    "Support Ticket Reply",
+    `
+    ${heading("Our Support Team Replied")}
+    ${sub(`Hi ${name},`)}
+    ${body(`The support team has replied to your ticket: <strong>${ticketSubject}</strong>`)}
+    ${infoTable(`
+      ${infoRow("Ticket ID", ticketId)}
+      ${infoRow("Reply", replyText)}
+    `)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      You can reply or view the full conversation by clicking below.
+    </p>
+    ${btn("View Ticket", `${APP_URL}/my-tickets/${ticketId}`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Regards,<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 18. User replied to ticket — notify admin ─────────────────
+const ticketUserReply = ({
+  ticketId,
+  ticketSubject,
+  userName,
+  replyText,
+}) => ({
+  subject: `Customer Reply on Ticket [${ticketId}] — ${ticketSubject}`,
+  html: wrap(
+    "Customer Ticket Reply",
+    `
+    ${heading("Customer Replied to Ticket")}
+    ${sub("Hi Admin,")}
+    ${body(`A customer has replied to support ticket <strong>${ticketId}</strong>.`)}
+    ${infoTable(`
+      ${infoRow("Ticket ID", ticketId)}
+      ${infoRow("Subject", ticketSubject)}
+      ${infoRow("From", userName)}
+      ${infoRow("Reply", replyText)}
+    `)}
+    ${btn("View in Admin Panel", `${APP_URL}/admin/tickets/${ticketId}`, "#1B3A6B")}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 19. Admin: new paid listing pending approval ───────────────
 const newListingPaid = ({
   listingName,
   ownerName,
@@ -462,8 +603,10 @@ module.exports = {
   loginNotification,
   bookingReceived,
   bookingConfirmed,
+  bookingPending,
   bookingRejected,
   bookingCancelled,
+  bookingCancelledUser,
   listingApproved,
   listingRejected,
   newLead,
@@ -472,4 +615,7 @@ module.exports = {
   addPhoneOtp,
   passwordReset,
   newListingPaid,
+  ticketCreated,
+  ticketAdminReply,
+  ticketUserReply,
 };

@@ -1,4 +1,5 @@
 const Ticket = require('../models/Ticket')
+const { mail } = require('../config/email')
 
 // ── USER: POST /api/tickets  (logged-in or guest) ─────────
 const createTicket = async (req, res) => {
@@ -18,6 +19,12 @@ const createTicket = async (req, res) => {
       message:  message.trim(),
       priority: 'medium',
     })
+
+    // Notify admin about new ticket
+    mail.ticketCreated({
+      ticketId: ticket.ticketId, name: ticket.name, email: ticket.email,
+      category: ticket.category, subject: ticket.subject, message: ticket.message,
+    }).catch(() => {})
 
     res.status(201).json({ ticket })
   } catch (err) {
@@ -89,6 +96,12 @@ const userReply = async (req, res) => {
     if (ticket.status === 'resolved') ticket.status = 'open'  // re-open if user replies after resolution
     ticket.lastActivityAt = new Date()
     await ticket.save()
+
+    // Notify admin about user reply
+    mail.ticketUserReply({
+      ticketId: ticket.ticketId, ticketSubject: ticket.subject,
+      userName: req.user.name || ticket.name, replyText: text.trim(),
+    }).catch(() => {})
 
     res.json({ ticket })
   } catch (err) {
@@ -171,6 +184,14 @@ const adminReply = async (req, res) => {
 
     ticket.lastActivityAt = new Date()
     await ticket.save()
+
+    // Notify user that admin replied
+    if (ticket.email) {
+      mail.ticketAdminReply({
+        to: ticket.email, name: ticket.name, ticketId: ticket.ticketId,
+        ticketSubject: ticket.subject, replyText: text.trim(),
+      }).catch(() => {})
+    }
 
     res.json({ ticket })
   } catch (err) {

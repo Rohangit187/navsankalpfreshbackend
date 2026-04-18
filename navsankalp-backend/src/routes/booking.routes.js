@@ -7,16 +7,16 @@ const {
 const verifyToken = require('../middleware/verifyToken')
 const verifyRole  = require('../middleware/verifyRole')
 
-// ── User ──────────────────────────────────────────────────
+// ── User ──────────────────────────────────────────────────────
 router.post('/listings/:id/bookings', verifyToken, createBooking)
 router.get('/user/bookings',          verifyToken, getMyBookings)
 router.delete('/user/bookings/:id',   verifyToken, cancelBooking)
 
-// ── Owner ─────────────────────────────────────────────────
+// ── Owner ─────────────────────────────────────────────────────
 router.get('/owner/bookings',         verifyToken, verifyRole('owner', 'admin'), getListingBookings)
 router.put('/owner/bookings/:id',     verifyToken, verifyRole('owner', 'admin'), updateBookingStatus)
 
-// ── Admin ─────────────────────────────────────────────────
+// ── Admin ─────────────────────────────────────────────────────
 router.get('/admin/bookings',         verifyToken, verifyRole('admin'), adminGetBookings)
 router.delete('/admin/bookings/:id',  verifyToken, verifyRole('admin'), adminDeleteBooking)
 

@@ -293,6 +293,7 @@ const addPhoneSend = async (req, res) => {
       otp,
       phone: cleaned,
       expires: Date.now() + 10 * 60 * 1000,
+      attempts: 0,
     });
 
     // Use addPhoneOtp template so user sees which number they're verifying
@@ -327,8 +328,14 @@ const addPhoneVerify = async (req, res) => {
       otpStore.delete(`addphone_${req.user._id}`);
       return res.status(400).json({ error: "OTP expired. Request a new one." });
     }
-    if (stored.otp !== otp.toString())
-      return res.status(400).json({ error: "Invalid OTP" });
+    if (stored.attempts >= 5) {
+      otpStore.delete(`addphone_${req.user._id}`);
+      return res.status(400).json({ error: "Too many attempts. Request a new OTP." });
+    }
+    if (stored.otp !== otp.toString()) {
+      stored.attempts += 1;
+      return res.status(400).json({ error: `Invalid OTP. ${5 - stored.attempts} attempts left.` });
+    }
 
     otpStore.delete(`addphone_${req.user._id}`);
     const user = await User.findByIdAndUpdate(

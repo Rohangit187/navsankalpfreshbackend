@@ -207,6 +207,43 @@ const mail = {
     return sendEmail({ to, subject, html });
   },
 
+  /** Booking request received (pending) — to customer */
+  bookingPending: ({ to, customerName, listingName, date, time }) => {
+    if (!to) return;
+    const { subject, html } = templates.bookingPending({ customerName, listingName, date, time });
+    return sendEmail({ to, subject, html });
+  },
+
+  /** Booking cancelled — confirmation to the customer who cancelled */
+  bookingCancelledUser: ({ to, customerName, listingName, date, time }) => {
+    if (!to) return;
+    const { subject, html } = templates.bookingCancelledUser({ customerName, listingName, date, time });
+    return sendEmail({ to, subject, html });
+  },
+
+  /** New support ticket → admin */
+  ticketCreated: ({ ticketId, name, email, category, subject: ticketSubject, message }) => {
+    const adminEmail = process.env.ADMIN_EMAIL;
+    if (!adminEmail) return Promise.resolve();
+    const { subject, html } = templates.ticketCreated({ ticketId, name, email, category, subject: ticketSubject, message });
+    return sendEmail({ to: adminEmail, subject, html });
+  },
+
+  /** Admin replied to ticket → user */
+  ticketAdminReply: ({ to, name, ticketId, ticketSubject, replyText }) => {
+    if (!to) return;
+    const { subject, html } = templates.ticketAdminReply({ name, ticketId, ticketSubject, replyText });
+    return sendEmail({ to, subject, html });
+  },
+
+  /** User replied to ticket → admin */
+  ticketUserReply: ({ ticketId, ticketSubject, userName, replyText }) => {
+    const adminEmail = process.env.ADMIN_EMAIL;
+    if (!adminEmail) return Promise.resolve();
+    const { subject, html } = templates.ticketUserReply({ ticketId, ticketSubject, userName, replyText });
+    return sendEmail({ to: adminEmail, subject, html });
+  },
+
   /** Admin alert: new paid listing awaiting approval */
   newListingPaid: ({
     listingName,

@@ -8,7 +8,7 @@ import styles from "./page.module.css";
 const RESEND_SECONDS = 30;
 
 // ── Step definitions ──────────────────────────────────────
-// phone flow:  phone → otp → name → addEmail → done
+// otp flow:    email → otp → name → done
 // email flow:  email-form → addPhone → verifyPhone → done
 // google flow: (auto) → addPhone → verifyPhone → done
 
@@ -16,17 +16,17 @@ export default function LoginPage() {
   const {
     sendOTP, verifyOTP, completeProfile,
     loginWithGoogle, loginWithEmail, signupWithEmail, forgotPassword,
-    addEmail, sendPhoneOTP, verifyPhoneOTP,
+    sendPhoneOTP, verifyPhoneOTP,
   } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const redirect = params.get("redirect") || "/";
 
-  const [authMethod, setAuthMethod] = useState("phone"); // 'phone' | 'email'
+  const [authMethod, setAuthMethod] = useState("otp"); // 'otp' | 'email'
 
-  // ── Phone OTP flow ────────────────────────────────────────
-  const [phoneStep, setPhoneStep] = useState("phone"); // phone → otp → name → addEmail
-  const [phone, setPhone]         = useState("");
+  // ── Email OTP flow ────────────────────────────────────────
+  const [phoneStep, setPhoneStep] = useState("phone"); // phone(email input) → otp → name
+  const [phone, setPhone]         = useState(""); // holds email address in OTP flow
   const [otp, setOtp]             = useState("");
   const [name, setName]           = useState("");
   const [newUserEmail, setNewUserEmail] = useState("");
@@ -74,22 +74,26 @@ export default function LoginPage() {
     router.push(redirect);
   };
 
-  // After email/Google login succeeds, check if phone is missing
+  // After login succeeds — mobile OTP verification disabled for now
+  // TODO: re-enable when SMS provider is ready
   const afterEmailLogin = (user) => {
-    if (!user.phone || !user.phoneVerified) {
-      setAddPhoneStep("enter");
-    } else {
-      finishLogin();
-    }
+    // if (!user.phone || !user.phoneVerified) {
+    //   setAddPhoneStep("enter");
+    // } else {
+    //   finishLogin();
+    // }
+    finishLogin();
   };
 
-  // ── Phone OTP handlers ────────────────────────────────────
+  // ── Email OTP handlers ────────────────────────────────────
   const handleSendOTP = async (e) => {
     e.preventDefault();
-    if (phone.length < 10) { toast.error("Enter valid 10-digit number"); return; }
+    if (!phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(phone.trim())) {
+      toast.error("Enter a valid email address"); return;
+    }
     setLoading(true);
     try {
-      const data = await sendOTP(phone);
+      const data = await sendOTP(phone.trim().toLowerCase());
       toast.success(data.message || "OTP sent!");
       if (data.devOtp) setDevOtp(data.devOtp);
       setCountdown(RESEND_SECONDS);
@@ -102,7 +106,7 @@ export default function LoginPage() {
     if (countdown > 0) return;
     setLoading(true);
     try {
-      const data = await sendOTP(phone);
+      const data = await sendOTP(phone.trim().toLowerCase());
       toast.success("OTP resent!");
       if (data.devOtp) setDevOtp(data.devOtp);
       setCountdown(RESEND_SECONDS);
@@ -115,15 +119,11 @@ export default function LoginPage() {
     if (otp.length < 6) { toast.error("Enter 6-digit OTP"); return; }
     setLoading(true);
     try {
-      const data = await verifyOTP(phone, otp);
+      const data = await verifyOTP(phone.trim().toLowerCase(), otp);
       if (data.isNewUser && !data.token) {
         setPhoneStep("name");
-      } else if (data.needsEmail) {
-        // Existing phone user has no email → must add one
-        setPhoneStep("addEmail");
       } else {
-        toast.success("Logged in!");
-        router.push(redirect);
+        afterEmailLogin(data.user);
       }
     } catch (err) { toast.error(err.message || "Invalid OTP"); }
     finally { setLoading(false); }
@@ -134,25 +134,9 @@ export default function LoginPage() {
     if (!name.trim()) { toast.error("Enter your name"); return; }
     setLoading(true);
     try {
-      const data = await completeProfile(phone, name, ""); // email collected next
-      if (!data.user?.email) {
-        setPhoneStep("addEmail");
-      } else {
-        finishLogin();
-      }
+      const data = await completeProfile(phone.trim().toLowerCase(), name);
+      afterEmailLogin(data.user);
     } catch (err) { toast.error(err.message || "Failed to create account"); }
-    finally { setLoading(false); }
-  };
-
-  const handleAddEmail = async (e) => {
-    e.preventDefault();
-    if (!newUserEmail.trim()) { toast.error("Email is required"); return; }
-    setLoading(true);
-    try {
-      await addEmail(newUserEmail.trim());
-      toast.success("Email saved!");
-      finishLogin();
-    } catch (err) { toast.error(err.message || "Failed to save email"); }
     finally { setLoading(false); }
   };
 
@@ -337,23 +321,21 @@ export default function LoginPage() {
               ? (showForgot ? "Reset Password" : isSignup ? "Create Account" : "Sign In")
               : phoneStep === "phone" ? "Login or Sign Up"
               : phoneStep === "otp"  ? "Enter OTP"
-              : phoneStep === "name" ? "Create Account"
-              : "Add Email Address"}
+              : "Create Account"}
           </h1>
           <p className={styles.sub}>
             {authMethod === "email"
               ? (showForgot ? "We'll send a reset link to your email" : isSignup ? "Sign up with your email address" : "Welcome back!")
-              : phoneStep === "phone" ? "Enter your mobile number to continue"
-              : phoneStep === "otp"  ? `OTP sent to +91 ${phone}`
-              : phoneStep === "name" ? "Just a few details to get started"
-              : "Required to receive booking confirmations"}
+              : phoneStep === "phone" ? "Enter your email to receive a one-time code"
+              : phoneStep === "otp"  ? `OTP sent to ${phone}`
+              : "Just a few details to get started"}
           </p>
 
-          {/* Step dots for phone flow */}
-          {authMethod === "phone" && (
+          {/* Step dots for OTP flow */}
+          {authMethod === "otp" && (
             <div className={styles.steps}>
-              {["phone","otp","name","addEmail"].map((s, i) => (
-                <div key={s} className={`${styles.dot} ${["phone","otp","name","addEmail"].indexOf(phoneStep) >= i ? styles.dotActive : ""}`} />
+              {["phone","otp","name"].map((s, i) => (
+                <div key={s} className={`${styles.dot} ${["phone","otp","name"].indexOf(phoneStep) >= i ? styles.dotActive : ""}`} />
               ))}
             </div>
           )}
@@ -362,35 +344,32 @@ export default function LoginPage() {
         <div className={styles.body}>
 
           {/* Tabs — shown only on first step */}
-          {((authMethod === "phone" && phoneStep === "phone") || (authMethod === "email" && !showForgot)) && phoneStep !== "addEmail" && (
+          {((authMethod === "otp" && phoneStep === "phone") || (authMethod === "email" && !showForgot)) && (
             <div className={styles.tabs}>
-              <button className={`${styles.tab} ${authMethod === "phone" ? styles.tabActive : ""}`} onClick={() => setAuthMethod("phone")} type="button">
-                📱 Mobile OTP
+              <button className={`${styles.tab} ${authMethod === "otp" ? styles.tabActive : ""}`} onClick={() => setAuthMethod("otp")} type="button">
+                ✉️ Email OTP
               </button>
               <button className={`${styles.tab} ${authMethod === "email" ? styles.tabActive : ""}`} onClick={() => setAuthMethod("email")} type="button">
-                ✉️ Email
+                🔑 Password
               </button>
             </div>
           )}
 
-          {/* ── PHONE FLOW ── */}
-          {authMethod === "phone" && (
+          {/* ── EMAIL OTP FLOW ── */}
+          {authMethod === "otp" && (
             <>
               {phoneStep === "phone" && (
                 <form onSubmit={handleSendOTP}>
                   <div className={styles.fg}>
-                    <label className={styles.label}>Mobile Number</label>
-                    <div className={styles.phoneRow}>
-                      <span className={styles.code}>+91</span>
-                      <input
-                        className={styles.input}
-                        style={{ borderRadius: "0 9px 9px 0", borderLeft: "none" }}
-                        placeholder="10-digit mobile number"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
-                        type="tel" maxLength={10} autoFocus
-                      />
-                    </div>
+                    <label className={styles.label}>Email Address</label>
+                    <input
+                      className={styles.input}
+                      type="email"
+                      placeholder="you@example.com"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      autoFocus
+                    />
                   </div>
                   <button className={styles.btnPrimary} type="submit" disabled={loading}>
                     {loading ? "Sending OTP..." : "Send OTP →"}
@@ -422,7 +401,7 @@ export default function LoginPage() {
                   </button>
                   <div className={styles.resendRow}>
                     <button type="button" className={styles.btnBack} onClick={() => { setPhoneStep("phone"); setOtp(""); setDevOtp(""); }}>
-                      ← Change number
+                      ← Change email
                     </button>
                     <button
                       type="button"
@@ -449,27 +428,6 @@ export default function LoginPage() {
                 </form>
               )}
 
-              {phoneStep === "addEmail" && (
-                <form onSubmit={handleAddEmail}>
-                  <div className={styles.infoBox}>
-                    📧 Email is required to receive booking confirmations and account updates.
-                  </div>
-                  <div className={styles.fg}>
-                    <label className={styles.label}>Email Address *</label>
-                    <input
-                      className={styles.input}
-                      type="email"
-                      placeholder="you@example.com"
-                      value={newUserEmail}
-                      onChange={(e) => setNewUserEmail(e.target.value)}
-                      autoFocus
-                    />
-                  </div>
-                  <button className={styles.btnPrimary} type="submit" disabled={loading || !newUserEmail.trim()}>
-                    {loading ? "Saving..." : "Save & Continue →"}
-                  </button>
-                </form>
-              )}
             </>
           )}
 

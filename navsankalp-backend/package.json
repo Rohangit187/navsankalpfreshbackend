@@ -9,7 +9,7 @@
     "worker": "node src/worker.js"
   },
   "dependencies": {
-"@phonepe-pg/pg-sdk-node": "^2.0.5",
+    "@phonepe-pg/pg-sdk-node": "^2.0.5",
     "axios": "^1.6.5",
     "bcryptjs": "^2.4.3",
     "bull": "^4.12.0",

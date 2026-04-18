@@ -67,31 +67,22 @@ export function AuthProvider({ children }) {
     setUser(userData);
   };
 
-  // ── MSG91 OTP ─────────────────────────────────────────
-  const sendOTP = async (phone) => {
-    const data = await api.post("/auth/send-otp", { phone });
+  // ── Email OTP ─────────────────────────────────────────
+  const sendOTP = async (email) => {
+    const data = await api.post("/auth/send-otp", { email });
     return data;
   };
 
-  const verifyOTP = async (phone, otp, name, email) => {
-    const data = await api.post("/auth/verify-otp", {
-      phone,
-      otp,
-      name,
-      email,
-    });
+  const verifyOTP = async (email, otp, name) => {
+    const data = await api.post("/auth/verify-otp", { email, otp, name });
     if (data.token) {
       saveToken(data.token, data.user);
     }
     return data;
   };
 
-  const completeProfile = async (phone, name, email) => {
-    const data = await api.post("/auth/complete-profile", {
-      phone,
-      name,
-      email,
-    });
+  const completeProfile = async (email, name) => {
+    const data = await api.post("/auth/complete-profile", { email, name });
     if (data.token) {
       saveToken(data.token, data.user);
     }

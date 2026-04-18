@@ -29,13 +29,6 @@ const bookingSchema = new mongoose.Schema(
     statusUpdatedAt: { type: Date },
     statusUpdatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 
-    // ── Payment (future — currently free) ─────────────────
-    // paymentRequired: { type: Boolean, default: false },
-    // paymentAmount:   { type: Number, default: 0 },
-    // paymentStatus:   { type: String, enum: ['pending', 'paid', 'refunded'], default: 'pending' },
-    // razorpayOrderId: { type: String },
-    // razorpayPaymentId: { type: String },
-
     // ── Notifications sent ────────────────────────────────
     ownerNotified: { type: Boolean, default: false },
     userNotified:  { type: Boolean, default: false },

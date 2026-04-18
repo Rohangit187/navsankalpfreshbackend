@@ -439,25 +439,26 @@ const paymentCallback = async (req, res) => {
     const merchantId = decoded?.data?.merchantTransactionId;
     if (!merchantId) return res.status(200).send("ok");
 
-    const payment = await Payment.findOne({
-      merchantTransactionId: merchantId,
-    });
-    if (!payment) {
-      console.error("Callback: payment not found for txn:", merchantId);
-      return res.status(200).send("ok");
-    }
-
-    // Idempotency: don't re-process already-processed payments
-    if (payment.status === "paid" || payment.status === "failed") {
-      return res.status(200).send("ok");
-    }
-
     const success = decoded?.code === "PAYMENT_SUCCESS";
-    payment.status = success ? "paid" : "failed";
-    payment.phonepeResponse = decoded;
-    payment.phonepePaymentId = decoded?.data?.transactionId || null;
-    if (success) payment.paidAt = new Date();
-    await payment.save();
+
+    // Atomic update — only transitions from "created" to paid/failed
+    // Prevents race condition if PhonePe sends duplicate callbacks
+    const payment = await Payment.findOneAndUpdate(
+      { merchantTransactionId: merchantId, status: "created" },
+      {
+        status: success ? "paid" : "failed",
+        phonepeResponse: decoded,
+        phonepePaymentId: decoded?.data?.transactionId || null,
+        ...(success ? { paidAt: new Date() } : {}),
+      },
+      { new: true },
+    );
+
+    if (!payment) {
+      // Either not found or already processed — safe to ignore
+      console.log("Callback: payment not found or already processed for txn:", merchantId);
+      return res.status(200).send("ok");
+    }
 
     const pending = await PendingListing.findById(
       payment.pendingListing,
