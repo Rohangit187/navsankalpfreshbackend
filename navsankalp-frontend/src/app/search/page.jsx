@@ -127,7 +127,13 @@ export default function SearchPage() {
     if (userCoords) { apply(userCoords); return; }
     navigator.geolocation.getCurrentPosition(
       (pos) => apply({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      ()    => setGeoError("Location access denied. Please allow location to use Near Me.")
+      (err) => {
+        console.warn('[Search] Near Me GPS error:', err.code, err.message);
+        setGeoError(err.code === 1
+          ? "Location access denied. Please allow location to use Near Me."
+          : "Location timed out. Please try again.");
+      },
+      { maximumAge: 60000, timeout: 15000, enableHighAccuracy: false }
     );
   }, [userCoords, setUserCoords]);
 

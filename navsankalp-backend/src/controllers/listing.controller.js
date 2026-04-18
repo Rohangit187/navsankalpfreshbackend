@@ -94,7 +94,7 @@ const searchListings = async (req, res) => {
                        : { featured: -1, rating: -1, distance: 1 }
 
       const projectStage = { $project: {
-        name: 1, category: 1, subcategory: 1, address: 1, rating: 1,
+        name: 1, category: 1, subcategory: 1, subcategories: 1, address: 1, rating: 1,
         reviewCount: 1, photos: { $slice: ['$photos', 1] }, phone: 1,
         verified: 1, isApproved: 1, featured: 1, distance: 1, bookingEnabled: 1,
         hours: 1, offer: 1, whatsapp: 1, closedDates: 1, location: 1,
@@ -146,7 +146,7 @@ const searchListings = async (req, res) => {
         .sort(sortObj)
         .skip(skip)
         .limit(Number(limit))
-        .select('name category subcategory address rating reviewCount photos phone verified isApproved featured bookingEnabled homeVisit hours offer whatsapp tags closedDates location isActive saveCount')
+        .select('name category subcategory subcategories address rating reviewCount photos phone verified isApproved featured bookingEnabled homeVisit hours offer whatsapp tags closedDates location isActive saveCount')
     }
 
     // Post-filter openNow by actual time range (MongoDB can't compare "HH:MM" strings)
@@ -215,9 +215,11 @@ const getNearby = async (req, res) => {
       { $sort: { featured: -1, rating: -1 } },
       { $limit: Number(limit) },
       { $project: {
-        name: 1, category: 1, subcategory: 1, address: 1, rating: 1, reviewCount: 1,
-        photos: { $slice: ['$photos', 1] }, location: 1, distance: 1, phone: 1,
-        verified: 1, offer: 1, isActive: 1,
+        name: 1, category: 1, subcategory: 1, subcategories: 1, address: 1,
+        rating: 1, reviewCount: 1, photos: { $slice: ['$photos', 1] },
+        location: 1, distance: 1, phone: 1, whatsapp: 1,
+        verified: 1, isApproved: 1, featured: 1, offer: 1, isActive: 1,
+        bookingEnabled: 1, homeVisit: 1, tags: 1, hours: 1, closedDates: 1,
       }},
     ])
 

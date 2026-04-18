@@ -1,7 +1,7 @@
 .overlay {
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.55);
-  z-index: 200;
+  z-index: 800;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -15,10 +15,13 @@
   border-radius: 20px;
   width: 440px;
   max-width: 100%;
+  /* flex column so footer sticks to bottom of modal */
+  display: flex;
+  flex-direction: column;
   max-height: 90vh;
-  overflow-y: auto;
   box-shadow: 0 24px 64px rgba(0,0,0,0.3);
   animation: slideUp .25s ease;
+  overflow: hidden; /* clip radius; body scrolls internally */
 }
 @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
@@ -41,7 +44,20 @@
   display: flex; align-items: center; justify-content: center;
 }
 
-.body { padding: 20px; }
+.body {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;            /* takes remaining space between header and footer */
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Sticky submit footer */
+.footer {
+  padding: 12px 20px;
+  background: white;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
 
 .bizInfo {
   background: var(--light);
@@ -102,15 +118,26 @@
 .submit:disabled { opacity: .6; cursor: not-allowed; }
 
 @media (max-width: 480px) {
-  .overlay { padding: 8px; align-items: flex-end; }
-  .modal   { border-radius: 20px 20px 0 0; width: 100%; }
+  .overlay {
+    padding: 0;
+    align-items: flex-end;
+    /* push modal above the bottom MobileNav (60px) + iOS safe area */
+    padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal {
+    border-radius: 20px 20px 0 0;
+    width: 100%;
+    /* leave room for nav bar + safe area, keep header always visible */
+    max-height: calc(92vh - 60px - env(safe-area-inset-bottom, 0px));
+  }
   .body    { padding: 16px; }
   .formRow { grid-template-columns: 1fr; gap: 0; }
   .header  { padding: 14px 16px; border-radius: 20px 20px 0 0; }
-  .submit  { padding: 13px; font-size: 13px; }
+  .footer  { padding: 10px 16px; }
 }
 
 @media (max-width: 360px) {
   .body    { padding: 12px; }
+  .footer  { padding: 8px 12px; }
   .bizInfo { padding: 10px 12px; gap: 8px; }
 }

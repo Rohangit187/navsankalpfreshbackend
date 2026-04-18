@@ -55,7 +55,7 @@ export default function BookingModal({ listing, onClose }) {
             <span className="badge badge-green" style={{ marginLeft: 'auto' }}>Free</span>
           </div>
 
-          <form onSubmit={handleSubmit}>
+          <form id="bookingForm" onSubmit={handleSubmit}>
             <div className={styles.formGroup}>
               <label className={styles.label}>Your Name *</label>
               <input
@@ -114,11 +114,19 @@ export default function BookingModal({ listing, onClose }) {
             <div className={styles.note}>
               ✓ Completely free &nbsp;·&nbsp; ✓ WhatsApp confirmation &nbsp;·&nbsp; ✓ Owner confirms within 2 hrs
             </div>
-
-            <button className={styles.submit} type="submit" disabled={loading}>
-              {loading ? 'Booking...' : 'Confirm Booking →'}
-            </button>
           </form>
+        </div>
+
+        {/* Sticky footer — always visible above mobile nav */}
+        <div className={styles.footer}>
+          <button
+            className={styles.submit}
+            type="submit"
+            form="bookingForm"
+            disabled={loading}
+          >
+            {loading ? 'Booking...' : 'Confirm Booking →'}
+          </button>
         </div>
       </div>
     </div>

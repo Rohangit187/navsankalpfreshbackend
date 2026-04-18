@@ -5,11 +5,13 @@ import api from "@/lib/api";
 import BusinessCard from "@/components/listing/BusinessCard";
 import styles from "./page.module.css";
 import Loader from "@/components/ui/Loader";
+import { useUserLocation } from "@/context/UserLocationContext";
 
 export default function CategoryPage() {
   const { slug } = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { referenceCoords } = useUserLocation() || {};
   const urlCity = searchParams.get("city") || "";
   // Default to Jaipur so first fetch never runs without a city
   const [city, setCity] = useState(urlCity || 'Jaipur');
@@ -45,8 +47,11 @@ export default function CategoryPage() {
     const fetchListings = async () => {
       setLoading(true);
       try {
+        const geoParams = referenceCoords
+          ? { lat: referenceCoords.lat, lng: referenceCoords.lng }
+          : {};
         const data = await api.get("/listings/search", {
-          params: { category: slug, subcategory: activeSub, city, limit: 20 },
+          params: { category: slug, subcategory: activeSub, city, limit: 20, ...geoParams },
         });
         setListings(data.listings || []);
         setTotal(data.total || 0);
@@ -59,7 +64,7 @@ export default function CategoryPage() {
       }
     };
     fetchListings();
-  }, [slug, activeSub, city]);
+  }, [slug, activeSub, city, referenceCoords]);
 
   // Category hidden by admin — show coming soon
   if (!meta.visible) {
