@@ -217,42 +217,47 @@ export default function HomePage() {
 
   const resolveNearbyFromCoords = async (lat, lng) => {
     if (setReferenceCoords) setReferenceCoords({ lat, lng });
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=14&addressdetails=1`,
-      { headers: { "Accept-Language": "en" } },
-    );
-    const data = await res.json();
-    const areas = [
-      data.address?.neighbourhood,
-      data.address?.suburb,
-      data.address?.quarter,
-      data.address?.residential,
-      data.address?.village,
-    ].filter(Boolean);
-    if (areas.length > 0)
-      setNearbyLocalities(areas.map((a) => ({ label: a, lat, lng })));
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=16&addressdetails=1`,
+        { headers: { "Accept-Language": "en" } },
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      // Extended field list — covers more Jaipur area types
+      const areas = [
+        data.address?.neighbourhood,
+        data.address?.suburb,
+        data.address?.quarter,
+        data.address?.residential,
+        data.address?.village,
+        data.address?.city_district,
+        data.address?.locality,
+      ].filter(Boolean);
+      // Deduplicate in case multiple fields return the same string
+      const unique = [...new Set(areas)];
+      if (unique.length > 0)
+        setNearbyLocalities(unique.map((a) => ({ label: a, lat, lng })));
+    } catch (err) {
+      console.warn('[Hero] resolveNearby failed:', err);
+    }
   };
 
   // Fetch nearby localities via GPS when dropdown opened (silent if already granted)
-  const openCityDrop = async () => {
+  // Uses maximumAge so it won't re-prompt — just uses cached fix if available.
+  // navigator.permissions is NOT used because Safari doesn't support it.
+  const openCityDrop = () => {
     setShowCityDrop(true);
-    if (!navigator.geolocation || !navigator.permissions) return;
-    try {
-      const perm = await navigator.permissions.query({ name: "geolocation" });
-      if (perm.state !== "granted") return;
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            await resolveNearbyFromCoords(
-              pos.coords.latitude,
-              pos.coords.longitude,
-            );
-          } catch (_) {}
-        },
-        () => {},
-        { maximumAge: 60000, timeout: 5000 },
-      );
-    } catch (_) {}
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await resolveNearbyFromCoords(pos.coords.latitude, pos.coords.longitude);
+        } catch (_) {}
+      },
+      () => {}, // silently ignore if denied/unavailable
+      { maximumAge: 120000, timeout: 8000, enableHighAccuracy: false },
+    );
   };
 
   const detectHeroLocation = () => {
@@ -260,16 +265,14 @@ export default function HomePage() {
     setDetectingHero(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        try {
-          await resolveNearbyFromCoords(
-            pos.coords.latitude,
-            pos.coords.longitude,
-          );
-        } catch (_) {}
+        await resolveNearbyFromCoords(pos.coords.latitude, pos.coords.longitude);
         setDetectingHero(false);
       },
-      () => setDetectingHero(false),
-      { timeout: 10000 },
+      (err) => {
+        console.warn('[Hero] detectHero GPS error:', err.code);
+        setDetectingHero(false);
+      },
+      { maximumAge: 60000, timeout: 15000, enableHighAccuracy: false },
     );
   };
 

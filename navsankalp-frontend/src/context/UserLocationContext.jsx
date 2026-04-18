@@ -36,13 +36,52 @@ export function haversineKm(a, b) {
   return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))
 }
 
+/**
+ * Extract the best human-readable area name from a Nominatim address object.
+ * Tries progressively broader fields so there's always something useful to show.
+ */
+function pickAreaLabel(address) {
+  return (
+    address?.neighbourhood   ||
+    address?.suburb          ||
+    address?.quarter         ||
+    address?.residential     ||
+    address?.village         ||
+    address?.city_district   ||
+    address?.locality        ||
+    address?.road            ||   // e.g. "Tonk Road" — readable and useful
+    address?.town            ||
+    address?.county          ||
+    ''
+  )
+}
+
+/**
+ * Reverse-geocode a lat/lng to a readable area label via Nominatim.
+ * Returns the label string, or '' on failure.
+ */
+async function reverseGeocode(lat, lng) {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=16&addressdetails=1`,
+      { headers: { 'Accept-Language': 'en' } }
+    )
+    if (!res.ok) return ''
+    const data = await res.json()
+    return pickAreaLabel(data.address)
+  } catch (err) {
+    console.warn('[UserLocation] reverse geocode failed:', err)
+    return ''
+  }
+}
+
 const UserLocationContext = createContext(null)
 
 export function UserLocationProvider({ children }) {
   const [userCoords, setUserCoords]           = useState(null)
   const [referenceCoords, setReferenceCoords] = useState(null)
   const [areaLabel, setAreaLabel]             = useState('')
-  const [gpsLoading, setGpsLoading]           = useState(true)   // true while GPS attempt in progress
+  const [gpsLoading, setGpsLoading]           = useState(true)
   const [outOfJaipur, setOutOfJaipur]         = useState(false)
   const [outDismissed, setOutDismissed]       = useState(false)
 
@@ -62,31 +101,13 @@ export function UserLocationProvider({ children }) {
     if (!coords) return
     setReferenceCoords(coords)
     setOutDismissed(true)
-    // Try to resolve a readable area name
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${coords.lat}&lon=${coords.lng}&format=json`,
-        { headers: { 'Accept-Language': 'en' } }
-      )
-      const data = await res.json()
-      const area =
-        data.address?.neighbourhood ||
-        data.address?.suburb ||
-        data.address?.quarter ||
-        data.address?.residential ||
-        data.address?.city ||
-        data.address?.town ||
-        ''
-      setAreaLabel(area || 'My Location')
-      toast.success(`📍 Location set to ${area || 'your area'}`, { duration: 2500 })
-    } catch (_) {
-      setAreaLabel('My Location')
-      toast.success('📍 Using your current location')
-    }
+    const area = await reverseGeocode(coords.lat, coords.lng)
+    setAreaLabel(area || 'My Location')
+    toast.success(`📍 Location set to ${area || 'your area'}`, { duration: 2500 })
   }, [])
 
   useEffect(() => {
-    // Initialise reference with saved city center immediately
+    // Initialise reference with saved city center immediately (no GPS wait)
     const savedCity = localStorage.getItem('selectedCity') || 'Jaipur'
     const center = CITY_CENTERS[savedCity] || JAIPUR
     setReferenceCoords(center)
@@ -104,46 +125,32 @@ export function UserLocationProvider({ children }) {
 
         const distFromJaipur = haversineKm(coords, JAIPUR)
         if (distFromJaipur > JAIPUR_RADIUS_KM) {
-          // Outside service area — show modal, keep city center as reference
           setOutOfJaipur(true)
           setGpsLoading(false)
           return
         }
 
-        // Within Jaipur — set GPS as reference for distance calculations
+        // Within service area — use GPS for distance calculations
         setReferenceCoords(coords)
 
-        // Reverse geocode for area/suburb name
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
-            { headers: { 'Accept-Language': 'en' } }
-          )
-          const data = await res.json()
-          const area =
-            data.address?.neighbourhood ||
-            data.address?.suburb ||
-            data.address?.quarter ||
-            data.address?.residential ||
-            data.address?.village ||
-            data.address?.city_district ||
-            ''
-          // Always set a label — area name if available, otherwise "My Location"
-          setAreaLabel(area || 'My Location')
-          toast.success(`📍 Location set to ${area || 'your area'}`, { duration: 2500 })
-        } catch (_) {
-          // Geocode failed — still mark as located
-          setAreaLabel('My Location')
-          toast.success('📍 Location detected', { duration: 2000 })
+        const area = await reverseGeocode(lat, lng)
+        setAreaLabel(area || 'My Location')
+        if (area) {
+          toast.success(`📍 Location set to ${area}`, { duration: 2500 })
         }
 
         setGpsLoading(false)
       },
       (err) => {
         // Denied or timed out — silently fall back to city center
+        console.warn('[UserLocation] GPS error:', err.code, err.message)
         setGpsLoading(false)
       },
-      { maximumAge: 120000, timeout: 8000 }
+      {
+        maximumAge: 120000,   // accept cached fix up to 2 min old
+        timeout: 15000,       // wait up to 15s (mobile cold-start needs this)
+        enableHighAccuracy: false,  // cell/wifi triangulation — faster, less battery
+      }
     )
   }, [])
 

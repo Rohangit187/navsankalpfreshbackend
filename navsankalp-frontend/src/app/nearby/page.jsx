@@ -54,26 +54,38 @@ export default function NearbyPage() {
         const { latitude: lat, longitude: lng } = pos.coords;
         // Reverse geocode to get area name
         try {
-          const res  = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=16&addressdetails=1`,
             { headers: { "Accept-Language": "en" } }
           );
+          if (!res.ok) throw new Error('nominatim error');
           const data = await res.json();
-          const area = data.address?.neighbourhood || data.address?.suburb
-            || data.address?.quarter || data.address?.city || "Your Location";
+          const area =
+            data.address?.neighbourhood ||
+            data.address?.suburb        ||
+            data.address?.quarter       ||
+            data.address?.residential   ||
+            data.address?.village       ||
+            data.address?.city_district ||
+            data.address?.locality      ||
+            data.address?.city          ||
+            "Your Location";
           setLocLabel(area);
-          // Update context so Navbar + BusinessCard distances align
           if (setReferenceCoords) setReferenceCoords({ lat, lng });
-        } catch {
+        } catch (err) {
+          console.warn('[Nearby] geocode failed:', err);
           if (setReferenceCoords) setReferenceCoords({ lat, lng });
           setLocLabel("Your GPS Location");
         }
       },
-      () => {
-        setLocErr("Location access denied. Please allow location or select your city from the top bar.");
+      (err) => {
+        console.warn('[Nearby] GPS error:', err.code, err.message);
+        setLocErr(err.code === 1
+          ? "Location access denied. Please allow location or select your city from the top bar."
+          : "Location timed out. Please try again.");
         setLoading(false);
       },
-      { timeout: 8000 }
+      { maximumAge: 60000, timeout: 15000, enableHighAccuracy: false }
     );
   };
 

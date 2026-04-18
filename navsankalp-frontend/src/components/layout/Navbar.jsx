@@ -162,9 +162,10 @@ export default function Navbar() {
   const resolveNearbyForNav = async (lat, lng) => {
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=14&addressdetails=1`,
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=16&addressdetails=1`,
         { headers: { "Accept-Language": "en" } },
       );
+      if (!res.ok) return;
       const data = await res.json();
       const areas = [
         data.address?.neighbourhood,
@@ -172,10 +173,15 @@ export default function Navbar() {
         data.address?.quarter,
         data.address?.residential,
         data.address?.village,
+        data.address?.city_district,
+        data.address?.locality,
       ].filter(Boolean);
-      if (areas.length > 0)
-        setNearbyLocalities(areas.map((a) => ({ label: a, lat, lng })));
-    } catch (_) {}
+      const unique = [...new Set(areas)];
+      if (unique.length > 0)
+        setNearbyLocalities(unique.map((a) => ({ label: a, lat, lng })));
+    } catch (err) {
+      console.warn('[Navbar] resolveNearby failed:', err);
+    }
   };
 
   const detectNavLocation = () => {
@@ -183,13 +189,14 @@ export default function Navbar() {
     setDetectingNav(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        try {
-          await resolveNearbyForNav(pos.coords.latitude, pos.coords.longitude);
-        } catch (_) {}
+        await resolveNearbyForNav(pos.coords.latitude, pos.coords.longitude);
         setDetectingNav(false);
       },
-      () => setDetectingNav(false),
-      { timeout: 10000 },
+      (err) => {
+        console.warn('[Navbar] detectNav GPS error:', err.code);
+        setDetectingNav(false);
+      },
+      { maximumAge: 60000, timeout: 15000, enableHighAccuracy: false },
     );
   };
 
@@ -237,9 +244,10 @@ export default function Navbar() {
         try {
           const { latitude: lat, longitude: lng } = pos.coords;
           const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=16&addressdetails=1`,
             { headers: { "Accept-Language": "en" } },
           );
+          if (!res.ok) throw new Error(`Nominatim ${res.status}`);
           const data = await res.json();
           const raw =
             data.address?.city ||
@@ -252,27 +260,32 @@ export default function Navbar() {
           const finalCity = matched || raw;
           if (finalCity) {
             applyCity(finalCity, { lat, lng });
-            // Show area/suburb name in the city pill
             const area =
               data.address?.neighbourhood ||
-              data.address?.suburb ||
-              data.address?.quarter ||
-              data.address?.residential || '';
+              data.address?.suburb       ||
+              data.address?.quarter      ||
+              data.address?.residential  ||
+              data.address?.village      ||
+              data.address?.city_district ||
+              data.address?.locality     || '';
             if (area && setAreaLabel) setAreaLabel(area);
             toast.success(`Location set to ${area || finalCity}`);
           } else {
             toast.error("Could not detect city");
           }
-        } catch {
+        } catch (err) {
+          console.warn('[Navbar] detectCity failed:', err);
           toast.error("Location detection failed");
         } finally {
           setDetecting(false);
         }
       },
-      () => {
-        toast.error("Location access denied");
+      (err) => {
+        console.warn('[Navbar] GPS denied:', err.code, err.message);
+        toast.error(err.code === 1 ? "Location access denied" : "Location timed out");
         setDetecting(false);
       },
+      { maximumAge: 60000, timeout: 15000, enableHighAccuracy: false },
     );
   };
 
