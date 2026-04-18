@@ -28,6 +28,21 @@ const CITIES = [
   "Bhopal",
 ];
 
+const JAIPUR_LOCALITIES = [
+  { label: "Malviya Nagar",     lat: 26.8518, lng: 75.8033 },
+  { label: "Vaishali Nagar",    lat: 26.9124, lng: 75.7382 },
+  { label: "C-Scheme",          lat: 26.9124, lng: 75.8005 },
+  { label: "Raja Park",         lat: 26.9056, lng: 75.8199 },
+  { label: "Mansarovar",        lat: 26.8504, lng: 75.7573 },
+  { label: "Jagatpura",         lat: 26.8100, lng: 75.8466 },
+  { label: "Sikar Road",        lat: 26.9500, lng: 75.7800 },
+  { label: "Tonk Road",         lat: 26.8760, lng: 75.8130 },
+  { label: "Ajmer Road",        lat: 26.9300, lng: 75.7400 },
+  { label: "Gopalpura Bypass",  lat: 26.8620, lng: 75.7760 },
+  { label: "Sanganer",          lat: 26.8060, lng: 75.8008 },
+  { label: "Nirman Nagar",      lat: 26.9220, lng: 75.7670 },
+];
+
 export default function Navbar() {
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("Jaipur");
@@ -35,67 +50,37 @@ export default function Navbar() {
   const [suggestions, setSuggestions] = useState([]);
   const [sugLoading, setSugLoading] = useState(false);
   const [showSug, setShowSug] = useState(false);
+  const [showNavDrop, setShowNavDrop] = useState(false); // rich contextual dropdown
+  const [nearbyLocalities, setNearbyLocalities] = useState([]);
+  const [detectingNav, setDetectingNav] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, logout, isOwner, isAdmin } = useAuth();
-  const { setReferenceCoords } = useUserLocation() || {};
+  const { userCoords, setReferenceCoords, areaLabel, setAreaLabel, gpsLoading } = useUserLocation() || {};
   const router = useRouter();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const menuRef = useRef(null);
   const cityRef = useRef(null);
   const sugTimer = useRef(null);
 
+  // Initialise city from localStorage
   useEffect(() => {
     const saved = localStorage.getItem("selectedCity") || "Jaipur";
     setCity(saved);
     setCityInput(saved);
-
-    // Silently show area name if geolocation already permitted (no prompt)
-    if (!navigator.geolocation || !navigator.permissions) return;
-    navigator.permissions.query({ name: "geolocation" }).then((result) => {
-      if (result.state !== "granted") return;
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          try {
-            const { latitude: lat, longitude: lng } = pos.coords;
-            const res = await fetch(
-              `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
-              { headers: { "Accept-Language": "en" } },
-            );
-            const data = await res.json();
-            const area =
-              data.address?.neighbourhood ||
-              data.address?.suburb ||
-              data.address?.quarter ||
-              data.address?.residential;
-            const detectedCity =
-              data.address?.city ||
-              data.address?.town ||
-              data.address?.county ||
-              "";
-            const savedCity = localStorage.getItem("selectedCity") || "Jaipur";
-            const sameCity =
-              detectedCity.toLowerCase().includes(savedCity.toLowerCase()) ||
-              savedCity.toLowerCase().includes(detectedCity.toLowerCase());
-            // Only show area name + update reference if user is physically in the selected city
-            if (area && sameCity) {
-              setCityInput(area);
-              if (setReferenceCoords) setReferenceCoords({ lat, lng });
-            }
-          } catch (_) {}
-        },
-        () => {},
-        { maximumAge: 60000, timeout: 5000 },
-      );
-    });
   }, []);
 
+  // When context resolves an area label (GPS inside Jaipur), show it in the city input
+  useEffect(() => {
+    if (areaLabel) setCityInput(areaLabel);
+  }, [areaLabel]);
+
+  // Listen for city changes from other tabs / components
   useEffect(() => {
     const onStorage = (e) => {
       if (e.key === "selectedCity" && e.newValue) {
         setCity(e.newValue);
         setCityInput(e.newValue);
-        // Reset reference coords to new city center so home/search use correct location
         const center = CITY_CENTERS[e.newValue];
         if (center && setReferenceCoords) setReferenceCoords(center);
       }
@@ -107,8 +92,10 @@ export default function Navbar() {
   // Close suggestions on outside click
   useEffect(() => {
     const handleClick = (e) => {
-      if (cityRef.current && !cityRef.current.contains(e.target))
+      if (cityRef.current && !cityRef.current.contains(e.target)) {
         setShowSug(false);
+        setShowNavDrop(false);
+      }
       if (menuRef.current && !menuRef.current.contains(e.target))
         setMenuOpen(false);
     };
@@ -172,8 +159,69 @@ export default function Navbar() {
     setSugLoading(false);
   };
 
+  const resolveNearbyForNav = async (lat, lng) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=14&addressdetails=1`,
+        { headers: { "Accept-Language": "en" } },
+      );
+      const data = await res.json();
+      const areas = [
+        data.address?.neighbourhood,
+        data.address?.suburb,
+        data.address?.quarter,
+        data.address?.residential,
+        data.address?.village,
+      ].filter(Boolean);
+      if (areas.length > 0)
+        setNearbyLocalities(areas.map((a) => ({ label: a, lat, lng })));
+    } catch (_) {}
+  };
+
+  const detectNavLocation = () => {
+    if (!navigator.geolocation) return;
+    setDetectingNav(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          await resolveNearbyForNav(pos.coords.latitude, pos.coords.longitude);
+        } catch (_) {}
+        setDetectingNav(false);
+      },
+      () => setDetectingNav(false),
+      { timeout: 10000 },
+    );
+  };
+
+  const applyNavLocality = (label, lat, lng) => {
+    setCityInput(label);
+    setShowNavDrop(false);
+    setShowSug(false);
+    if (setAreaLabel) setAreaLabel(label);
+    if (lat && lng && setReferenceCoords) setReferenceCoords({ lat, lng });
+  };
+
+  // Open the rich dropdown and silently pre-load nearby from already-resolved GPS coords
+  const openNavCityDrop = () => {
+    setShowNavDrop(true);
+    // If GPS already resolved (userCoords available), use them to populate nearby
+    if (userCoords && nearbyLocalities.length === 0) {
+      resolveNearbyForNav(userCoords.lat, userCoords.lng);
+    }
+  };
+
   const handleCityInput = (val) => {
     setCityInput(val);
+    if (val.trim().length < 2) {
+      // Short query → show rich contextual dropdown, hide Nominatim
+      setSuggestions([]);
+      setShowSug(false);
+      setShowNavDrop(true);
+      clearTimeout(sugTimer.current);
+      return;
+    }
+    // Typing → hide rich dropdown, show Nominatim results
+    setShowNavDrop(false);
     clearTimeout(sugTimer.current);
     sugTimer.current = setTimeout(() => fetchSuggestions(val), 500);
   };
@@ -204,7 +252,14 @@ export default function Navbar() {
           const finalCity = matched || raw;
           if (finalCity) {
             applyCity(finalCity, { lat, lng });
-            toast.success(`Location set to ${finalCity}`);
+            // Show area/suburb name in the city pill
+            const area =
+              data.address?.neighbourhood ||
+              data.address?.suburb ||
+              data.address?.quarter ||
+              data.address?.residential || '';
+            if (area && setAreaLabel) setAreaLabel(area);
+            toast.success(`Location set to ${area || finalCity}`);
           } else {
             toast.error("Could not detect city");
           }
@@ -275,13 +330,16 @@ export default function Navbar() {
         {/* City selector */}
         <div className={styles.cityWrap} ref={cityRef}>
           <div className={styles.citySelect}>
-            <div className={styles.cityDot} />
+            <div className={styles.cityDot} style={gpsLoading ? { background: "#f59e0b", animation: "pulse 1s infinite" } : {}} />
             <input
               className={styles.cityInput}
-              value={cityInput}
-              placeholder="Area or city"
+              value={gpsLoading && !cityInput ? "" : cityInput}
+              placeholder={gpsLoading ? "Locating…" : "Area or city"}
               onChange={(e) => handleCityInput(e.target.value)}
-              onFocus={() => cityInput.trim().length >= 2 && setShowSug(true)}
+              onFocus={() => {
+                if (cityInput.trim().length >= 2) setShowSug(true);
+                else openNavCityDrop();
+              }}
               onBlur={() => {
                 if (!cityInput.trim()) applyCity("Jaipur", null);
               }}
@@ -300,6 +358,52 @@ export default function Navbar() {
               {detecting ? "⏳" : "📍"}
             </button>
           </div>
+
+          {/* Rich contextual dropdown (shown when input is empty/short) */}
+          {showNavDrop && (
+            <div className={styles.navDrop}>
+              {/* Detect my location */}
+              <button
+                className={styles.navDropDetect}
+                onMouseDown={(e) => { e.preventDefault(); detectNavLocation(); }}
+              >
+                {detectingNav ? "⏳" : "📍"}
+                {detectingNav ? " Detecting…" : " Detect my location"}
+              </button>
+
+              {/* Nearby You (from GPS reverse geocode) */}
+              {nearbyLocalities.length > 0 && (
+                <>
+                  <div className={styles.navDropSec}>📍 Nearby You</div>
+                  {nearbyLocalities.map((loc, i) => (
+                    <button
+                      key={i}
+                      className={styles.navDropItem}
+                      onMouseDown={() => applyNavLocality(loc.label, loc.lat, loc.lng)}
+                    >
+                      <span className={styles.navDropItemIcon}>◎</span>
+                      {loc.label}
+                    </button>
+                  ))}
+                </>
+              )}
+
+              {/* Jaipur Localities */}
+              <div className={styles.navDropSec}>🏙 Jaipur Localities</div>
+              {JAIPUR_LOCALITIES.map((loc, i) => (
+                <button
+                  key={i}
+                  className={styles.navDropItem}
+                  onMouseDown={() => applyNavLocality(loc.label, loc.lat, loc.lng)}
+                >
+                  <span className={styles.navDropItemIcon}>◉</span>
+                  {loc.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Nominatim suggestions (shown when user types 2+ chars) */}
           {showSug && suggestions.length > 0 && (
             <div className={styles.sugDrop}>
               {suggestions.map((s, i) => (

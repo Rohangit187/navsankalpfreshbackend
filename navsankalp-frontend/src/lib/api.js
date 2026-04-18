@@ -22,6 +22,12 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   (res) => res.data,
   (err) => {
+    // Token expired or invalid — clear it so user gets prompted to re-login
+    if (err.response?.status === 401) {
+      localStorage.removeItem('ns_token')
+      delete api.defaults.headers.common['Authorization']
+      window.dispatchEvent(new Event('auth:expired'))
+    }
     const msg = err.response?.data?.error || err.message || 'Something went wrong'
     return Promise.reject(new Error(msg))
   }

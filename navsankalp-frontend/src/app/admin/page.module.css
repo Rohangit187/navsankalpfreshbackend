@@ -140,6 +140,9 @@
 .bizRow span:first-child { color: var(--muted); font-weight: 600; flex-shrink: 0; }
 .bizRow span:last-child  { color: var(--navy); font-weight: 500; text-align: right; }
 .bizDesc { font-size: 12px; color: #374151; line-height: 1.5; }
+.bizPhotoGrid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.bizPhotoThumb { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; transition: opacity .15s; }
+.bizPhotoThumb:hover { opacity: .8; }
 
 /* Reject textarea */
 .rejectInput { width: 100%; border: 1.5px solid var(--border); border-radius: 9px; padding: 10px 13px; font-size: 13px; font-family: inherit; outline: none; resize: vertical; box-sizing: border-box; }

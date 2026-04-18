@@ -26,6 +26,7 @@ const Coupon = require("../models/Coupon");
 const Listing = require("../models/Listing");
 const User = require("../models/User");
 const { mail } = require("../config/email");
+const { uploadToStorage } = require("../middleware/upload");
 
 // ── PhonePe SDK bootstrap ──────────────────────────────────
 // ┌─ SANDBOX ────────────────────────────────────────────────
@@ -184,7 +185,17 @@ const saveListingDetails = async (req, res) => {
     const { id } = req.params;
     if (!isValidId(id))
       return res.status(400).json({ error: "Invalid application ID" });
-    const { name, phone, category, address } = req.body;
+
+    // Support both multipart (json field + photos files) and plain JSON
+    let data;
+    if (req.body.json) {
+      try { data = JSON.parse(req.body.json); }
+      catch { return res.status(400).json({ error: "Invalid JSON in request body" }); }
+    } else {
+      data = req.body;
+    }
+
+    const { name, phone, category, address } = data;
     if (!name?.trim())
       return res.status(400).json({ error: "Business name is required" });
     if (!phone?.trim())
@@ -196,9 +207,16 @@ const saveListingDetails = async (req, res) => {
     if (!address?.pincode)
       return res.status(400).json({ error: "Pincode is required" });
     if (!/^\d{6}$/.test(String(address.pincode)))
-      return res
-        .status(400)
-        .json({ error: "Pincode must be exactly 6 digits" });
+      return res.status(400).json({ error: "Pincode must be exactly 6 digits" });
+
+    // Upload photos to Cloudinary if provided
+    if (req.files?.length) {
+      const uploaded = await Promise.all(
+        req.files.map(async (f) => ({ url: await uploadToStorage(f, "listings"), caption: "" }))
+      );
+      data.photos = uploaded;
+    }
+
     const doc = await PendingListing.findById(id);
     if (!doc) return res.status(404).json({ error: "Application not found" });
     if (doc.stage === "completed")
@@ -206,7 +224,7 @@ const saveListingDetails = async (req, res) => {
     if (doc.user && req.user && String(doc.user) !== String(req.user._id)) {
       return res.status(403).json({ error: "Access denied" });
     }
-    doc.listingData = req.body;
+    doc.listingData = data;
     doc.markModified("listingData");
     doc.stage = "details_filled";
     if (req.user?._id) doc.user = req.user._id;
@@ -214,9 +232,7 @@ const saveListingDetails = async (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error("saveListingDetails error:", err.message);
-    res
-      .status(500)
-      .json({ error: "Failed to save details. Please try again." });
+    res.status(500).json({ error: "Failed to save details. Please try again." });
   }
 };
 
@@ -609,6 +625,7 @@ async function _convertToListing(pending, payment) {
         type: "Point",
         coordinates: [75.7873, 26.9124],
       },
+      photos: Array.isArray(data.photos) ? data.photos : [],
       tags: Array.isArray(data.tags) ? data.tags : [],
       hours: data.hours || {},
       bookingEnabled: !!data.bookingEnabled,

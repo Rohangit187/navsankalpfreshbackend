@@ -242,15 +242,27 @@
 .btnSaved { background: #fff8f3; border-color: var(--orange); color: var(--orange); }
 .btnSave:disabled { opacity: 0.5; cursor: default; }
 
+@media (max-width: 768px) {
+  /* Larger, more tappable action buttons on mobile */
+  .btnCall, .btnWA, .btnQuote, .btnBook {
+    padding: 10px 14px;
+    font-size: 12px;
+    min-height: 42px;
+  }
+  .btnSave { min-height: 42px; min-width: 42px; }
+  .actions { padding: 0 12px 14px; gap: 6px; }
+}
+
 @media (max-width: 480px) {
   .body    { padding: 12px 12px 8px; gap: 10px; }
-  .actions { padding: 0 12px 12px; gap: 5px; }
-  .photo   { width: 52px; height: 52px; }
+  .actions { padding: 0 10px 12px; gap: 5px; }
+  .photo   { width: 54px; height: 54px; border-radius: 10px; }
   .name    { max-width: 100%; font-size: 13px; white-space: normal; overflow: visible; text-overflow: unset; }
   .info    { min-width: 0; flex: 1; }
-  .btnCall, .btnWA, .btnQuote, .btnBook { padding: 8px 10px; font-size: 11px; }
+  .btnCall, .btnWA, .btnQuote, .btnBook { padding: 10px 10px; font-size: 12px; }
   .offerStrip { padding: 5px 10px; }
   .offerText  { font-size: 10px; }
   .loc        { flex-wrap: wrap; }
   .statusRow  { flex-wrap: wrap; }
+  .ratingPill { font-size: 10px; }
 }

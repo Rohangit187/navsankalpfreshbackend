@@ -33,15 +33,27 @@ a { color: inherit; text-decoration: none; }
 
 button { cursor: pointer; font-family: inherit; }
 
-/* MobileNav clearance is handled by footer padding-bottom on mobile */
+/* ── Mobile nav clearance ── */
+@media (max-width: 768px) {
+  body { padding-bottom: 64px; }
+}
 
-/* App-like tap highlight removal */
+/* ── App-like feel ── */
 * { -webkit-tap-highlight-color: transparent; }
 button, a { touch-action: manipulation; }
 
+/* Prevent iOS zoom on input focus — must be 16px on mobile */
 input, select, textarea {
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
+}
+@media (min-width: 769px) {
+  input, select, textarea { font-size: 14px; }
+}
+
+/* iOS momentum scrolling for scroll containers */
+[data-scroll], .hScroll {
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ── Scrollbar ── */

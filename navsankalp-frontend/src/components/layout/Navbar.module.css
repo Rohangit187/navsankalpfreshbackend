@@ -67,6 +67,10 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.35; }
+}
 .cityInput {
   background: transparent;
   border: none;
@@ -100,6 +104,77 @@
 }
 .detectBtn:disabled {
   cursor: wait;
+}
+
+/* Rich contextual city dropdown */
+.navDrop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 240px;
+  background: white;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 32px rgba(27, 58, 107, 0.15);
+  z-index: 700;
+  overflow: hidden;
+  animation: dropIn 0.12s ease;
+  padding-bottom: 6px;
+}
+.navDropDetect {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 14px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--orange);
+  font-family: inherit;
+  text-align: left;
+  transition: background 0.12s;
+}
+.navDropDetect:hover {
+  background: #fff7f3;
+}
+.navDropSec {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #aaa;
+  padding: 10px 14px 4px;
+}
+.navDropItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 14px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  transition: background 0.1s;
+}
+.navDropItem:hover {
+  background: var(--light);
+  color: var(--navy);
+}
+.navDropItemIcon {
+  font-size: 10px;
+  color: #aaa;
+  flex-shrink: 0;
+  width: 14px;
+  text-align: center;
 }
 
 /* Suggestions dropdown */
@@ -509,17 +584,19 @@
   /* cap dropdown so it never reaches the bottom MobileNav */
   .searchDrop { max-height: 52vh; overflow-y: auto; }
   .sugDrop    { max-height: 40vh; overflow-y: auto; }
+  .navDrop    { max-height: 50vh; overflow-y: auto; }
 }
 
 @media (max-width: 480px) {
-  .navbar { height: 48px; }
-  .inner  { padding: 0 10px; gap: 6px; }
-  .logoImg { height: 30px; }
-  .searchInput { font-size: 12px; }
-  .btnFree { padding: 7px 10px; font-size: 10px; }
-  .btnSignup { padding: 7px 10px; font-size: 10px; }
-  .avatar { width: 32px; height: 32px; font-size: 13px; }
-  .dropdown { min-width: 180px; right: -4px; }
+  .navbar    { height: 48px; }
+  .inner     { padding: 0 10px; gap: 6px; }
+  .logoImg   { height: 30px; }
+  .searchInput { font-size: 16px; } /* prevent iOS zoom */
+  .btnFree   { padding: 7px 10px; font-size: 10px; }
+  /* hide Sign Up on very small screens — MobileNav Account tab handles it */
+  .btnSignup { display: none; }
+  .avatar    { width: 32px; height: 32px; font-size: 13px; }
+  .dropdown  { min-width: 180px; right: -4px; }
   .searchDrop { left: -10px; right: -10px; width: auto; }
-  .sugDrop { min-width: 220px; }
+  .sugDrop   { min-width: 220px; }
 }

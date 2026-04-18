@@ -308,6 +308,21 @@ const getMyListings = async (req, res) => {
   }
 }
 
+// GET /api/listings/owner/:id  — owner can fetch their own listing even if pending/not approved
+const getMyListingById = async (req, res) => {
+  try {
+    const listing = await Listing.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+      isDeleted: false,
+    }).populate('owner', 'name')
+    if (!listing) return res.status(404).json({ error: 'Listing not found' })
+    res.json(listing)
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+}
+
 // GET /api/owner/listings/:id/stats
 const getListingStats = async (req, res) => {
   try {
@@ -444,6 +459,33 @@ const deletePhoto = async (req, res) => {
     await invalidateListingCache(req.params.id)
 
     res.json({ message: 'Photo deleted' })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+}
+
+// PUT /api/listings/:id/photo/cover — move a photo to index 0 (make it the cover)
+const setCoverPhoto = async (req, res) => {
+  try {
+    const { photoUrl } = req.body
+    if (!photoUrl) return res.status(400).json({ error: 'photoUrl is required' })
+    const query = req.user.role === 'admin'
+      ? { _id: req.params.id, isDeleted: false }
+      : { _id: req.params.id, owner: req.user._id, isDeleted: false }
+    const listing = await Listing.findOne(query)
+    if (!listing) return res.status(404).json({ error: 'Listing not found' })
+
+    const idx = listing.photos.findIndex(p => p.url === photoUrl)
+    if (idx === -1) return res.status(404).json({ error: 'Photo not found in listing' })
+
+    // Move selected photo to front
+    const [cover] = listing.photos.splice(idx, 1)
+    listing.photos.unshift(cover)
+    listing.markModified('photos')
+    await listing.save()
+    await invalidateListingCache(req.params.id)
+
+    res.json({ success: true, photos: listing.photos })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -634,7 +676,7 @@ const suggestListings = async (req, res) => {
 module.exports = {
   searchListings, suggestListings, getNearby, getCategories,
   getListing, getListingBySlug, trackEvent,
-  getMyListings, getListingStats,
-  createListing, updateListing, deletePhoto, deleteListing,
+  getMyListings, getMyListingById, getListingStats,
+  createListing, updateListing, setCoverPhoto, deletePhoto, deleteListing,
   saveListing, getSavedListings,
 }

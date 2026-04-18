@@ -6,7 +6,7 @@ import api from "@/lib/api";
 import { trackSearch, trackClick } from "@/lib/analytics";
 import styles from "./page.module.css";
 import Loader from "@/components/ui/Loader";
-import LoginPrompt from "@/components/ui/LoginPrompt";
+import LoginModal from "@/components/auth/LoginModal";
 import { useUserLocation } from "@/context/UserLocationContext";
 import { useAuth } from "@/context/AuthContext";
 
@@ -78,7 +78,7 @@ export default function HomePage() {
   const router = useRouter();
   const searchRef = useRef(null);
   const cityDropRef = useRef(null);
-  const { referenceCoords, setReferenceCoords } = useUserLocation() || {};
+  const { referenceCoords, setReferenceCoords, areaLabel, gpsLoading } = useUserLocation() || {};
   const { user } = useAuth() || {};
 
   const gateAction = (reason, fn) => (e) => {
@@ -324,6 +324,11 @@ export default function HomePage() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
+  // When GPS resolves an area name, show it in the hero city pill too
+  useEffect(() => {
+    if (areaLabel) setCityDisplay(areaLabel);
+  }, [areaLabel]);
+
   const isJaipur = !city || city.toLowerCase() === "jaipur";
 
   useEffect(() => {
@@ -335,15 +340,8 @@ export default function HomePage() {
     const fetchNearby = async () => {
       setLoading(true);
       try {
-        // Check if user explicitly granted GPS (not just city center)
-        const gpsGranted = navigator.permissions
-          ? await navigator.permissions
-              .query({ name: "geolocation" })
-              .then((r) => r.state === "granted")
-              .catch(() => false)
-          : false;
-
-        if (gpsGranted && referenceCoords) {
+        // Use referenceCoords (set to GPS when available, city center otherwise)
+        if (referenceCoords) {
           const data = await api.get("/listings/nearby", {
             params: {
               lat: referenceCoords.lat,
@@ -353,7 +351,6 @@ export default function HomePage() {
             },
           });
           const listings = data.listings || [];
-          // If nearby returns empty, fall back to city search
           if (listings.length > 0) {
             setNearby(listings);
             return;
@@ -399,14 +396,21 @@ export default function HomePage() {
             </p>
 
             {/* ── Merged Search ── */}
-            <div className={styles.heroSearchBox} ref={searchRef}>
+            {/* cityDropRef on heroSearchBox so city dropdown + mobile pill are both inside it */}
+            <div className={styles.heroSearchBox} ref={(el) => { searchRef.current = el; cityDropRef.current = el; }}>
+
+              {/* Mobile location pill — shown above search bar on small screens, hidden on desktop */}
+              <button
+                className={styles.heroMobileLocation}
+                onClick={openCityDrop}
+              >
+                <span className={styles.heroMobileLocationDot} style={gpsLoading ? { background: "#f59e0b", animation: "pulse 1s infinite" } : {}} />
+                <span>{gpsLoading ? "Locating…" : (cityDisplay || "Jaipur")}</span>
+                <span className={styles.heroMobileLocationChevron}>▾</span>
+              </button>
               <div className={styles.heroSearchInner}>
-                {/* Clickable city pill */}
-                <div
-                  className={styles.heroSearchCity}
-                  ref={cityDropRef}
-                  style={{ position: "relative" }}
-                >
+                {/* Clickable city pill — desktop only (on mobile it's the pill button above) */}
+                <div className={styles.heroSearchCity}>
                   <button
                     className={styles.heroSearchCityBtn}
                     onClick={openCityDrop}
@@ -417,61 +421,12 @@ export default function HomePage() {
                     </span>
                     <span className={styles.heroSearchCityChevron}>▾</span>
                   </button>
-                  {showCityDrop && (
-                    <div className={styles.heroCityDrop}>
-                      {/* Detect my location button */}
-                      <button
-                        className={styles.heroCityDetectBtn}
-                        onMouseDown={detectHeroLocation}
-                        disabled={detectingHero}
-                      >
-                        <span>{detectingHero ? "⏳" : "📍"}</span>
-                        <span>
-                          {detectingHero ? "Detecting…" : "Detect my location"}
-                        </span>
-                      </button>
-                      <div className={styles.heroCityDropDivider} />
-                      {nearbyLocalities.length > 0 && (
-                        <>
-                          <div className={styles.heroCityDropSec}>
-                            📍 Nearby You
-                          </div>
-                          {nearbyLocalities.map((loc) => (
-                            <button
-                              key={loc.label}
-                              className={styles.heroCityDropItem}
-                              onMouseDown={() =>
-                                applyHeroCity(loc.label, loc.lat, loc.lng)
-                              }
-                            >
-                              {loc.label}
-                            </button>
-                          ))}
-                          <div className={styles.heroCityDropDivider} />
-                        </>
-                      )}
-                      <div className={styles.heroCityDropSec}>
-                        🏙 Jaipur Localities
-                      </div>
-                      {JAIPUR_LOCALITIES.map((loc) => (
-                        <button
-                          key={loc.label}
-                          className={styles.heroCityDropItem}
-                          onMouseDown={() =>
-                            applyHeroCity(loc.label, loc.lat, loc.lng)
-                          }
-                        >
-                          {loc.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
                 {/* Search */}
                 <span className={styles.heroSearchIcon}>🔍</span>
                 <input
                   className={styles.heroSearchInput}
-                  placeholder="Search doctors, salons, plumbers…"
+                  placeholder="Search businesses, services…"
                   value={heroQuery}
                   onChange={(e) => handleHeroInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleHeroSearch()}
@@ -528,6 +483,40 @@ export default function HomePage() {
                     onMouseDown={() => handleHeroSearch()}>
                     See all {suggest.total > 0 ? `${suggest.total} ` : ''}results for "{heroQuery}" →
                   </button>
+                </div>
+              )}
+
+              {/* City dropdown — at heroSearchBox level so it aligns correctly on both mobile and desktop */}
+              {showCityDrop && (
+                <div className={styles.heroCityDrop}>
+                  <button
+                    className={styles.heroCityDetectBtn}
+                    onMouseDown={detectHeroLocation}
+                    disabled={detectingHero}
+                  >
+                    <span>{detectingHero ? "⏳" : "📍"}</span>
+                    <span>{detectingHero ? "Detecting…" : "Detect my location"}</span>
+                  </button>
+                  <div className={styles.heroCityDropDivider} />
+                  {nearbyLocalities.length > 0 && (
+                    <>
+                      <div className={styles.heroCityDropSec}>📍 Nearby You</div>
+                      {nearbyLocalities.map((loc) => (
+                        <button key={loc.label} className={styles.heroCityDropItem}
+                          onMouseDown={() => applyHeroCity(loc.label, loc.lat, loc.lng)}>
+                          {loc.label}
+                        </button>
+                      ))}
+                      <div className={styles.heroCityDropDivider} />
+                    </>
+                  )}
+                  <div className={styles.heroCityDropSec}>🏙 Jaipur Localities</div>
+                  {JAIPUR_LOCALITIES.map((loc) => (
+                    <button key={loc.label} className={styles.heroCityDropItem}
+                      onMouseDown={() => applyHeroCity(loc.label, loc.lat, loc.lng)}>
+                      {loc.label}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -974,7 +963,7 @@ export default function HomePage() {
                 <div className={styles.hScroll}>
                   {items.map((b, i) => {
                     const isReal = !!b._id;
-                    const img = b.offer?.image;
+                    const img = b.offer?.image || b.photos?.[0]?.url;
                     const catEmoji =
                       b.category === "food-dining"
                         ? "🍽"
@@ -2000,10 +1989,10 @@ export default function HomePage() {
       )}
 
       {showLoginPrompt && (
-        <LoginPrompt
+        <LoginModal
+          title={loginReason}
           onClose={() => setShowLoginPrompt(false)}
-          redirect="/"
-          reason={loginReason}
+          onSuccess={() => setShowLoginPrompt(false)}
         />
       )}
     </>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
 import BookingModal from "@/components/booking/BookingModal";
-import LoginPrompt from "@/components/ui/LoginPrompt";
+import LoginModal from "@/components/auth/LoginModal";
 import toast from "react-hot-toast";
 import styles from "./page.module.css";
 import Loader from "@/components/ui/Loader";
@@ -58,7 +58,29 @@ export default function ListingDetailPage() {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const [loginReason, setLoginReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [isPending, setIsPending] = useState(false);
   const isSaved = savedIds?.has(String(id));
+
+  // Gallery lightbox
+  const [galleryOpen, setGalleryOpen]   = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+
+  const openGallery = (idx) => { setGalleryIndex(idx); setGalleryOpen(true); };
+  const closeGallery = () => setGalleryOpen(false);
+  const galleryPrev = () => setGalleryIndex(i => (i - 1 + (listing?.photos?.length || 1)) % (listing?.photos?.length || 1));
+  const galleryNext = () => setGalleryIndex(i => (i + 1) % (listing?.photos?.length || 1));
+
+  // Keyboard navigation for gallery
+  useEffect(() => {
+    if (!galleryOpen) return;
+    const onKey = (e) => {
+      if (e.key === "Escape")     closeGallery();
+      if (e.key === "ArrowRight") galleryNext();
+      if (e.key === "ArrowLeft")  galleryPrev();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [galleryOpen, listing?.photos?.length]);
 
   // Quote modal
   const [showQuote, setShowQuote]   = useState(false);
@@ -110,17 +132,25 @@ export default function ListingDetailPage() {
     fn();
   }, [user]);
 
-  // Fetch listing once
+  // Fetch listing — falls back to owner endpoint for pending listings
   useEffect(() => {
     if (!id) return;
     const fetchListing = async () => {
       setLoading(true);
+      setError(null);
       try {
         const lData = await api.get(`/listings/${id}`);
         setListing(lData);
-        api.post(`/listings/${id}/track`, { event: "view" }).catch(() => {});
+        setIsPending(false);
       } catch (err) {
-        setError(err.message || "Listing not found");
+        // Try owner endpoint (works even if listing is pending/not approved)
+        try {
+          const ownerData = await api.get(`/listings/owner/listings/${id}`);
+          setListing(ownerData);
+          setIsPending(true);
+        } catch {
+          setError(err.message || "Listing not found");
+        }
       } finally {
         setLoading(false);
       }
@@ -249,6 +279,16 @@ export default function ListingDetailPage() {
 
   return (
     <div className={styles.page}>
+      {/* Pending approval banner — visible only to the owner */}
+      {isPending && isOwner && (
+        <div className={styles.pendingBanner}>
+          <span>⏳ Your listing is <strong>pending approval</strong>. Only you can see this page until it's approved.</span>
+          <button className={styles.pendingEditBtn} onClick={() => router.push(`/list-your-business?edit=${listing._id}`)}>
+            Edit Listing
+          </button>
+        </div>
+      )}
+
       {/* Breadcrumb */}
       <div className={styles.breadcrumb}>
         <Link href="/">Home</Link> ›
@@ -256,31 +296,73 @@ export default function ListingDetailPage() {
         <span> {listing.name}</span>
       </div>
 
-      {/* Photos */}
+      {/* Photos — click any to open gallery */}
       <div className={styles.photos}>
         <div
-          className={styles.mainPhoto}
+          className={`${styles.mainPhoto} ${mainPhoto ? styles.photoClickable : ""}`}
           style={{ background: mainPhoto ? "#f0f0f0" : `linear-gradient(135deg,${col},${col}99)` }}
+          onClick={() => mainPhoto && openGallery(0)}
         >
           {mainPhoto
             ? <img src={mainPhoto} alt={listing.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             : <span className={styles.photoInitial}>{initial}</span>
           }
+          {listing.photos?.length > 3 && (
+            <button className={styles.viewAllBtn} onClick={(e) => { e.stopPropagation(); openGallery(0); }}>
+              📷 View all {listing.photos.length} photos
+            </button>
+          )}
         </div>
         <div className={styles.sidePhotos}>
           {[1, 2].map((i) => (
             <div
               key={i}
-              className={styles.sidePhoto}
+              className={`${styles.sidePhoto} ${listing.photos?.[i]?.url ? styles.photoClickable : ""}`}
               style={{ background: listing.photos?.[i]?.url ? "#f0f0f0" : `linear-gradient(135deg,${COLORS[(i + 1) % COLORS.length]},${COLORS[(i + 2) % COLORS.length]}99)` }}
+              onClick={() => listing.photos?.[i]?.url && openGallery(i)}
             >
               {listing.photos?.[i]?.url && (
                 <img src={listing.photos[i].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              )}
+              {/* Show "+N more" overlay on last visible photo when there are extras */}
+              {i === 2 && listing.photos?.length > 3 && (
+                <div className={styles.moreOverlay} onClick={(e) => { e.stopPropagation(); openGallery(2); }}>
+                  +{listing.photos.length - 3} more
+                </div>
               )}
             </div>
           ))}
         </div>
       </div>
+
+      {/* Fullscreen gallery lightbox */}
+      {galleryOpen && listing.photos?.length > 0 && (
+        <div className={styles.lightbox} onClick={closeGallery}>
+          <button className={styles.lightboxClose} onClick={closeGallery}>✕</button>
+          <button className={styles.lightboxPrev} onClick={(e) => { e.stopPropagation(); galleryPrev(); }}>‹</button>
+          <div className={styles.lightboxImgWrap} onClick={e => e.stopPropagation()}>
+            <img
+              src={listing.photos[galleryIndex]?.url}
+              alt={`Photo ${galleryIndex + 1}`}
+              className={styles.lightboxImg}
+            />
+          </div>
+          <button className={styles.lightboxNext} onClick={(e) => { e.stopPropagation(); galleryNext(); }}>›</button>
+          <div className={styles.lightboxCounter}>{galleryIndex + 1} / {listing.photos.length}</div>
+          {/* Thumbnail strip */}
+          <div className={styles.lightboxThumbs} onClick={e => e.stopPropagation()}>
+            {listing.photos.map((p, i) => (
+              <img
+                key={i}
+                src={p.url}
+                alt=""
+                className={`${styles.lightboxThumb} ${i === galleryIndex ? styles.lightboxThumbActive : ""}`}
+                onClick={() => setGalleryIndex(i)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className={styles.grid}>
         <div>
@@ -760,11 +842,43 @@ export default function ListingDetailPage() {
       {showBook && <BookingModal listing={listing} onClose={() => setShowBook(false)} />}
 
       {showLoginPrompt && (
-        <LoginPrompt
+        <LoginModal
+          title={loginReason}
           onClose={() => setShowLoginPrompt(false)}
-          redirect={`/listing/${id}`}
-          reason={loginReason}
+          onSuccess={() => setShowLoginPrompt(false)}
         />
+      )}
+
+      {/* ── Mobile sticky CTA bar (hidden on desktop via CSS) ── */}
+      {listing && (
+        <div className={styles.mobileStickyBar}>
+          <button
+            className={`${styles.mobileStickyBtn} ${styles.mobileStickyCall}`}
+            onClick={() => gateAction("Login to view the phone number", () => {
+              window.open(`tel:${listing.phone}`);
+              api.post(`/listings/${id}/track`, { event: "call" }).catch(() => {});
+            })}
+          >
+            📞 Call
+          </button>
+          {listing.bookingEnabled && (
+            <button
+              className={`${styles.mobileStickyBtn} ${styles.mobileStickyBook}`}
+              onClick={() => gateAction("Login to book an appointment", () => setShowBook(true))}
+            >
+              📅 Book
+            </button>
+          )}
+          <button
+            className={`${styles.mobileStickyBtn} ${styles.mobileStickyWA}`}
+            onClick={() => gateAction("Login to WhatsApp this business", () => {
+              const num = listing.whatsapp || listing.phone;
+              if (num) window.open(`https://wa.me/91${num.replace(/\D/g, "")}`);
+            })}
+          >
+            💬 WhatsApp
+          </button>
+        </div>
       )}
     </div>
   );

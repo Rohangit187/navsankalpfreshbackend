@@ -314,21 +314,47 @@
   cursor: default;
 }
 
+/* ── Drag handle — always rendered, hidden on desktop ── */
+.sheetHandle { display: none; }
+
+/* ── Mobile: bottom-sheet mode ── */
+@media (max-width: 640px) {
+  /* When onClose is provided (modal context), card becomes a bottom sheet */
+  .cardModal {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 24px 24px 0 0 !important;
+    max-height: 92dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Show drag handle pill */
+  .sheetHandle {
+    display: block;
+    width: 36px;
+    height: 4px;
+    background: rgba(255,255,255,0.35);
+    border-radius: 2px;
+    margin: 0 auto 14px;
+  }
+  /* Prevent iOS zoom on inputs */
+  .input { font-size: 16px; }
+}
+
 @media (max-width: 480px) {
-  .page  { padding: 16px 12px; align-items: flex-start; padding-top: 24px; }
-  .card  { border-radius: 16px; }
+  .page   { padding: 16px 12px; align-items: flex-start; padding-top: 24px; }
+  .card   { border-radius: 16px; }
   .header { padding: 18px 16px; }
-  .title { font-size: 16px; }
-  .body  { padding: 18px 16px; }
-  .input { padding: 10px 12px; font-size: 13px; }
-  .btnPrimary { padding: 12px; font-size: 13px; }
-  .btnGoogle  { padding: 11px 12px; font-size: 13px; }
-  .terms { font-size: 11px; }
+  .title  { font-size: 16px; }
+  .body   { padding: 18px 16px; }
+  .btnPrimary { padding: 14px; font-size: 15px; }
+  .btnGoogle  { padding: 13px 12px; font-size: 14px; }
+  .terms  { font-size: 11px; }
 }
 
 @media (max-width: 360px) {
-  .page  { padding: 12px 8px; }
+  .page   { padding: 12px 8px; }
   .header { padding: 16px 14px; }
-  .body  { padding: 16px 14px; }
-  .code  { padding: 10px 10px; font-size: 12px; }
+  .body   { padding: 16px 14px; }
+  .code   { padding: 10px 10px; font-size: 12px; }
 }

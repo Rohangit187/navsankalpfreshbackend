@@ -6,6 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import CategoryStrip from "@/components/layout/CategoryStrip";
 import MobileNav from "@/components/layout/MobileNav";
 import Footer from "@/components/layout/Footer";
+import OutOfJaipurModal from "@/components/ui/OutOfJaipurModal";
 import "@/styles/globals.css";
 
 export const metadata = {
@@ -119,6 +120,7 @@ export default function RootLayout({ children }) {
             <main>{children}</main>
             <Footer />
             <MobileNav />
+            <OutOfJaipurModal />
             <Toaster
               position="bottom-right"
               toastOptions={{

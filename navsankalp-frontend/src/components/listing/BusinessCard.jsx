@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import BookingModal from '@/components/booking/BookingModal'
-import LoginPrompt from '@/components/ui/LoginPrompt'
+import LoginModal from '@/components/auth/LoginModal'
 import styles from './BusinessCard.module.css'
 import { getClosureInfo } from '@/lib/closedDates'
 import { useUserLocation } from '@/context/UserLocationContext'
@@ -245,10 +245,10 @@ export default function BusinessCard({ listing }) {
       )}
 
       {showLoginPrompt && (
-        <LoginPrompt
+        <LoginModal
+          title={loginReason}
           onClose={() => setShowLoginPrompt(false)}
-          redirect={`/listing/${listing._id}`}
-          reason={loginReason}
+          onSuccess={() => setShowLoginPrompt(false)}
         />
       )}
 

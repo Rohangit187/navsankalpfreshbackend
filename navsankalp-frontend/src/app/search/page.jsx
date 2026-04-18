@@ -57,7 +57,7 @@ export default function SearchPage() {
     return () => window.removeEventListener("storage", onStorage);
   }, [urlCity]);
 
-  const { userCoords, setUserCoords } = useUserLocation() || {};
+  const { userCoords, setUserCoords, referenceCoords } = useUserLocation() || {};
   const isJaipur = !city || city.toLowerCase() === "jaipur";
 
   const [listings, setListings]           = useState([]);
@@ -97,7 +97,8 @@ export default function SearchPage() {
   useOutsideClick(ratingRef, () => setRatingOpen(false));
 
   const nearMeActive    = activeFilters.includes("Near Me");
-  const effectiveCoords = geoCoords || searchCoords;
+  // effectiveCoords: explicit Near Me GPS > area search coords > GPS reference from context (auto-set on load)
+  const effectiveCoords = geoCoords || searchCoords || referenceCoords;
   const canSortDistance = !!effectiveCoords;
 
   // Fetch admin categories once
@@ -221,7 +222,9 @@ export default function SearchPage() {
     setLoading(true);
     try {
       const fp = buildParams();
-      const coordsToUse = nearMeActive ? effectiveCoords : searchCoords;
+      // Always send coords when available so backend can compute distances.
+      // Priority: explicit Near Me / area pick > GPS reference from context
+      const coordsToUse = nearMeActive ? effectiveCoords : (searchCoords || referenceCoords);
       const geoParams   = coordsToUse
         ? { lat: coordsToUse.lat, lng: coordsToUse.lng, sort: sortBy === "distance" ? "distance" : fp.sort }
         : {};

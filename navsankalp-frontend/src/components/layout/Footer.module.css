@@ -108,7 +108,8 @@
 @media (max-width: 768px) {
   .footer {
     margin-top: 0;
-    padding-bottom: 76px;
+    /* body already gets padding-bottom:64px for MobileNav clearance — just add a small buffer */
+    padding-bottom: 8px;
   }
   .container { padding: 20px 16px 12px; }
   .grid {

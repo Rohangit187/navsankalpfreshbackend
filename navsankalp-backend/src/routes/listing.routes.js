@@ -2,8 +2,8 @@ const router = require('express').Router()
 const {
   searchListings, suggestListings, getNearby, getCategories,
   getListing, getListingBySlug, trackEvent,
-  getMyListings, getListingStats,
-  createListing, updateListing, deletePhoto, deleteListing,
+  getMyListings, getMyListingById, getListingStats,
+  createListing, updateListing, setCoverPhoto, deletePhoto, deleteListing,
   saveListing, getSavedListings,
 } = require('../controllers/listing.controller')
 const verifyToken = require('../middleware/verifyToken')
@@ -94,6 +94,7 @@ router.get('/featured', async (req, res) => {
 
 // ── Owner / Admin (must be before /:id to avoid param collision) ──
 router.get('/owner/my',                  verifyToken, verifyRole('owner', 'admin'), getMyListings)
+router.get('/owner/listings/:id',        verifyToken, verifyRole('owner', 'admin'), getMyListingById)
 router.get('/owner/listings/:id/stats',  verifyToken, verifyRole('owner', 'admin'), getListingStats)
 
 // ── Authenticated ─────────────────────────────────────────
@@ -158,6 +159,7 @@ router.put('/:id/closed-dates', verifyToken, verifyRole('owner', 'admin'), async
     res.status(500).json({ error: err.message })
   }
 })
+router.put('/:id/photo/cover', verifyToken, verifyRole('owner', 'admin'), setCoverPhoto)
 router.delete('/:id/photo',  verifyToken, verifyRole('owner', 'admin'), deletePhoto)
 router.delete('/:id',        verifyToken, verifyRole('owner', 'admin'), deleteListing)
 

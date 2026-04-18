@@ -33,6 +33,65 @@ export default function OwnerDashboard() {
   const [offerImagePreview, setOfferImagePreview] = useState(''); // existing URL or local blob
   const [offerSaving, setOfferSaving]   = useState(false);
 
+  // Photo management modal
+  const [photoModal, setPhotoModal]     = useState(null); // listing object
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [photoDeleting, setPhotoDeleting]   = useState(null); // url being deleted
+  const [photoCovering, setPhotoCovering]   = useState(null); // url being set as cover
+
+  const openPhotoModal = (listing) => setPhotoModal({ ...listing });
+
+  const handleAddPhotos = async (files) => {
+    if (!files.length || !photoModal) return;
+    setPhotoUploading(true);
+    try {
+      const fd = new FormData();
+      Array.from(files).forEach(f => fd.append("photos", f));
+      const res = await api.put(`/listings/${photoModal._id}`, fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      const updated = res.listing;
+      setPhotoModal(updated);
+      setListings(prev => prev.map(l => l._id === updated._id ? { ...l, photos: updated.photos } : l));
+      toast.success("Photos added!");
+    } catch (err) {
+      toast.error(err.message || "Upload failed");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
+
+  const handleDeletePhoto = async (url) => {
+    if (!photoModal) return;
+    setPhotoDeleting(url);
+    try {
+      await api.delete(`/listings/${photoModal._id}/photo`, { data: { photoUrl: url } });
+      const newPhotos = photoModal.photos.filter(p => p.url !== url);
+      setPhotoModal(m => ({ ...m, photos: newPhotos }));
+      setListings(prev => prev.map(l => l._id === photoModal._id ? { ...l, photos: newPhotos } : l));
+      toast.success("Photo deleted");
+    } catch (err) {
+      toast.error(err.message || "Delete failed");
+    } finally {
+      setPhotoDeleting(null);
+    }
+  };
+
+  const handleSetCover = async (url) => {
+    if (!photoModal) return;
+    setPhotoCovering(url);
+    try {
+      const res = await api.put(`/listings/${photoModal._id}/photo/cover`, { photoUrl: url });
+      setPhotoModal(m => ({ ...m, photos: res.photos }));
+      setListings(prev => prev.map(l => l._id === photoModal._id ? { ...l, photos: res.photos } : l));
+      toast.success("Cover photo updated!");
+    } catch (err) {
+      toast.error(err.message || "Failed");
+    } finally {
+      setPhotoCovering(null);
+    }
+  };
+
   useEffect(() => {
     if (authLoading) return;
     if (!user) { router.push("/login?redirect=/owner/dashboard"); return; }
@@ -123,10 +182,7 @@ export default function OwnerDashboard() {
   const handleSaveOffer = async () => {
     if (!offerModal) return;
     const text = offerText.trim();
-    if (text && !offerImagePreview) {
-      toast.error('Please upload an offer image — it appears on the homepage card');
-      return;
-    }
+    // No image required — listing cover photo is used as fallback on offer cards
     setOfferSaving(true);
     try {
       const fd = new FormData();
@@ -233,6 +289,11 @@ export default function OwnerDashboard() {
         {/* Stats */}
         <div className={styles.statsGrid}>
           {[
+            {
+              label: "My Listings",
+              val: listings.length,
+              col: "#0284c7",
+            },
             {
               label: "Total Leads",
               val: summary.totalLeads ?? leads.length,
@@ -526,6 +587,12 @@ export default function OwnerDashboard() {
                     >
                       🏷 {l.offer?.text ? 'Edit Offer' : 'Add Offer'}
                     </button>
+                    <button
+                      className={styles.photoBtn}
+                      onClick={() => openPhotoModal(l)}
+                    >
+                      📷 Photos {l.photos?.length ? `(${l.photos.length})` : ""}
+                    </button>
                   </div>
                 </div>
               ))
@@ -602,6 +669,69 @@ export default function OwnerDashboard() {
       </div>
     </div>
 
+      {/* ── PHOTO MANAGEMENT MODAL ── */}
+      {photoModal && (
+        <div className={styles.modalOverlay} onClick={() => setPhotoModal(null)}>
+          <div className={styles.modal} onClick={e => e.stopPropagation()} style={{ maxWidth: 580 }}>
+            <h3 className={styles.modalTitle}>📷 Photos — {photoModal.name}</h3>
+            <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 16 }}>
+              First photo is the <strong>cover</strong> shown on search cards. Click "Set Cover" to change it.
+            </p>
+
+            {/* Existing photos grid */}
+            {photoModal.photos?.length > 0 ? (
+              <div className={styles.photoMgmtGrid}>
+                {photoModal.photos.map((p, i) => (
+                  <div key={p.url} className={styles.photoMgmtItem}>
+                    <img src={p.url} alt="" className={styles.photoMgmtImg} />
+                    {i === 0 && <div className={styles.coverBadge}>⭐ Cover</div>}
+                    <div className={styles.photoMgmtActions}>
+                      {i !== 0 && (
+                        <button
+                          className={styles.photoMgmtCoverBtn}
+                          disabled={!!photoCovering}
+                          onClick={() => handleSetCover(p.url)}
+                        >
+                          {photoCovering === p.url ? "…" : "Set Cover"}
+                        </button>
+                      )}
+                      <button
+                        className={styles.photoMgmtDeleteBtn}
+                        disabled={!!photoDeleting}
+                        onClick={() => handleDeletePhoto(p.url)}
+                      >
+                        {photoDeleting === p.url ? "…" : "✕"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>No photos yet — upload some below.</p>
+            )}
+
+            {/* Upload more photos */}
+            <label className={styles.photoMgmtUpload}>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                style={{ display: "none" }}
+                disabled={photoUploading}
+                onChange={e => handleAddPhotos(e.target.files)}
+              />
+              {photoUploading
+                ? "Uploading…"
+                : `+ Add more photos ${photoModal.photos?.length ? `(${photoModal.photos.length} / 10)` : ""}`}
+            </label>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+              <button className={styles.modalClose} onClick={() => setPhotoModal(null)}>Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Offer modal */}
       {offerModal && (
         <div className={styles.modalOverlay} onClick={() => setOfferModal(null)}>
@@ -622,8 +752,8 @@ export default function OwnerDashboard() {
               {/* Offer image — compulsory */}
               <div>
                 <label style={{ fontSize: 11, fontWeight: 700, color: 'var(--navy)', display: 'block', marginBottom: 6 }}>
-                  Offer Banner Image <span style={{ color: 'red' }}>*</span>
-                  <span style={{ fontWeight: 400, color: 'var(--muted)', marginLeft: 6 }}>(shown on homepage card, 3:2 ratio recommended)</span>
+                  Offer Banner Image <span style={{ fontWeight: 400, color: 'var(--muted)' }}>(optional)</span>
+                  <span style={{ fontWeight: 400, color: 'var(--muted)', marginLeft: 6 }}>— if blank, your cover photo is used</span>
                 </label>
                 {offerImagePreview ? (
                   <div style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', height: 140, background: '#f1f5f9' }}>

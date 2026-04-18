@@ -14,6 +14,7 @@ const verifyToken = require("../middleware/verifyToken");
 const verifyRole = require("../middleware/verifyRole");
 const verifyTokenOrCreate = require("../middleware/verifyTokenOrCreate");
 const verifyTokenOptional = require("../middleware/verifyTokenOptional");
+const { upload } = require("../middleware/upload");
 
 // ── Lead capture (auth optional — links user if logged in) ───
 router.post("/pending", verifyTokenOptional, captureLead);
@@ -23,7 +24,7 @@ router.get("/pending/:id", verifyTokenOptional, getPending);
 
 // ── Plan selection + details (auth optional — links user if token present) ──
 router.put("/pending/:id/plan", verifyTokenOptional, selectPlan);
-router.put("/pending/:id/details", verifyTokenOptional, saveListingDetails);
+router.put("/pending/:id/details", verifyTokenOptional, upload.array("photos", 10), saveListingDetails);
 
 // ── Payment ───────────────────────────────────────────────
 router.post("/initiate", verifyTokenOptional, initiatePayment); // logged-in or guest with pendingId

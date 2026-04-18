@@ -795,8 +795,8 @@ export default function AdminPage() {
                 }}>
                   {/* Image */}
                   <div style={{ width:64, height:64, borderRadius:10, overflow:"hidden", flexShrink:0, background:"#f1f5f9", display:"flex", alignItems:"center", justifyContent:"center" }}>
-                    {b.offer?.image
-                      ? <img src={b.offer.image} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
+                    {(b.offer?.image || b.photos?.[0]?.url)
+                      ? <img src={b.offer?.image || b.photos?.[0]?.url} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
                       : <span style={{ fontSize:28 }}>🏢</span>
                     }
                   </div>
@@ -1381,6 +1381,20 @@ export default function AdminPage() {
                         {bizModal.offer.expiresAt && <div className={styles.bizRow}><span>Expires</span><span>{new Date(bizModal.offer.expiresAt).toLocaleDateString("en-IN")}</span></div>}
                       </div>
                     )}
+                    {/* Photos gallery */}
+                    {bizModal.photos?.length > 0 && (
+                      <div className={styles.bizSection}>
+                        <h4 className={styles.bizSecHead}>📷 Photos ({bizModal.photos.length})</h4>
+                        <div className={styles.bizPhotoGrid}>
+                          {bizModal.photos.map((p, i) => (
+                            <a key={i} href={p.url} target="_blank" rel="noopener noreferrer">
+                              <img src={p.url} alt={`photo-${i+1}`} className={styles.bizPhotoThumb} />
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {bizModal.adminNotes && (
                       <div className={styles.bizSection}>
                         <h4 className={styles.bizSecHead}>📌 Admin Notes</h4>
@@ -1395,6 +1409,15 @@ export default function AdminPage() {
                   <button className={styles.modalBtn} style={{ background: bizModal.featured ? "#6b7280" : "#7C3AED" }} onClick={() => { featureListing(bizModal._id, !bizModal.featured); setBizModal(null); }}>
                     {bizModal.featured ? "Remove Featured" : "⭐ Set Featured"}
                   </button>
+                  {(bizModal.owner?.email || bizModal.email) && (
+                    <a
+                      className={styles.modalBtn}
+                      style={{ background:"#0284c7", textDecoration:"none", display:"inline-flex", alignItems:"center" }}
+                      href={`mailto:${bizModal.owner?.email || bizModal.email}?subject=Your NavSankalp Listing: ${encodeURIComponent(bizModal.name)}&body=Hi ${encodeURIComponent(bizModal.owner?.name || "there")},%0A%0ARegarding your listing "${encodeURIComponent(bizModal.name)}" on NavSankalp:%0A%0A`}
+                    >
+                      ✉️ Email Owner
+                    </a>
+                  )}
                   <button className={styles.modalBtn} style={{ background:"#1B3A6B" }} onClick={() => window.open(`/listing/${bizModal._id}`, "_blank")}>🔗 Public Page</button>
                   <button className={styles.modalBtn} style={{ background:"#6b7280" }} onClick={() => setBizModal(null)}>Close</button>
                 </div>

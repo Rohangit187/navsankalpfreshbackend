@@ -1,7 +1,7 @@
 'use client'
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import toast from 'react-hot-toast'
 
-// City center coordinates for the 15 supported cities
 export const CITY_CENTERS = {
   'Mumbai':     { lat: 19.0760, lng: 72.8777 },
   'Delhi':      { lat: 28.6139, lng: 77.2090 },
@@ -20,30 +20,142 @@ export const CITY_CENTERS = {
   'Bhopal':     { lat: 23.2599, lng: 77.4126 },
 }
 
+export const JAIPUR = CITY_CENTERS['Jaipur']
+const JAIPUR_RADIUS_KM = 100
+
+/** Haversine distance in km between two {lat,lng} points */
+export function haversineKm(a, b) {
+  const R = 6371
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180
+  const x =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((a.lat * Math.PI) / 180) *
+      Math.cos((b.lat * Math.PI) / 180) *
+      Math.sin(dLng / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))
+}
+
 const UserLocationContext = createContext(null)
 
 export function UserLocationProvider({ children }) {
-  const [userCoords, setUserCoords] = useState(null)
-  // referenceCoords = where the user "is" for distance purposes
-  // defaults to selected city center, overridden by area pick
+  const [userCoords, setUserCoords]           = useState(null)
   const [referenceCoords, setReferenceCoords] = useState(null)
+  const [areaLabel, setAreaLabel]             = useState('')
+  const [gpsLoading, setGpsLoading]           = useState(true)   // true while GPS attempt in progress
+  const [outOfJaipur, setOutOfJaipur]         = useState(false)
+  const [outDismissed, setOutDismissed]       = useState(false)
+
+  const dismissOutOfJaipur = useCallback(() => setOutDismissed(true), [])
+
+  const switchToJaipur = useCallback(() => {
+    localStorage.setItem('selectedCity', 'Jaipur')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'selectedCity', newValue: 'Jaipur' }))
+    setReferenceCoords(JAIPUR)
+    setAreaLabel('Jaipur')
+    setOutOfJaipur(false)
+    setOutDismissed(true)
+  }, [])
+
+  // Called by OutOfJaipurModal "Continue with my location"
+  const useCurrentLocation = useCallback(async (coords) => {
+    if (!coords) return
+    setReferenceCoords(coords)
+    setOutDismissed(true)
+    // Try to resolve a readable area name
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${coords.lat}&lon=${coords.lng}&format=json`,
+        { headers: { 'Accept-Language': 'en' } }
+      )
+      const data = await res.json()
+      const area =
+        data.address?.neighbourhood ||
+        data.address?.suburb ||
+        data.address?.quarter ||
+        data.address?.residential ||
+        data.address?.city ||
+        data.address?.town ||
+        ''
+      setAreaLabel(area || 'My Location')
+      toast.success(`📍 Location set to ${area || 'your area'}`, { duration: 2500 })
+    } catch (_) {
+      setAreaLabel('My Location')
+      toast.success('📍 Using your current location')
+    }
+  }, [])
 
   useEffect(() => {
-    // Set reference to saved city center on mount
-    const city = localStorage.getItem('selectedCity') || 'Jaipur'
-    const center = CITY_CENTERS[city]
-    if (center) setReferenceCoords(center)
+    // Initialise reference with saved city center immediately
+    const savedCity = localStorage.getItem('selectedCity') || 'Jaipur'
+    const center = CITY_CENTERS[savedCity] || JAIPUR
+    setReferenceCoords(center)
 
-    // Also silently detect real GPS for "Near Me"
-    if (!navigator.geolocation) return
+    if (!navigator.geolocation) {
+      setGpsLoading(false)
+      return
+    }
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      () => {}
+      async (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords
+        const coords = { lat, lng }
+        setUserCoords(coords)
+
+        const distFromJaipur = haversineKm(coords, JAIPUR)
+        if (distFromJaipur > JAIPUR_RADIUS_KM) {
+          // Outside service area — show modal, keep city center as reference
+          setOutOfJaipur(true)
+          setGpsLoading(false)
+          return
+        }
+
+        // Within Jaipur — set GPS as reference for distance calculations
+        setReferenceCoords(coords)
+
+        // Reverse geocode for area/suburb name
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+            { headers: { 'Accept-Language': 'en' } }
+          )
+          const data = await res.json()
+          const area =
+            data.address?.neighbourhood ||
+            data.address?.suburb ||
+            data.address?.quarter ||
+            data.address?.residential ||
+            data.address?.village ||
+            data.address?.city_district ||
+            ''
+          // Always set a label — area name if available, otherwise "My Location"
+          setAreaLabel(area || 'My Location')
+          toast.success(`📍 Location set to ${area || 'your area'}`, { duration: 2500 })
+        } catch (_) {
+          // Geocode failed — still mark as located
+          setAreaLabel('My Location')
+          toast.success('📍 Location detected', { duration: 2000 })
+        }
+
+        setGpsLoading(false)
+      },
+      (err) => {
+        // Denied or timed out — silently fall back to city center
+        setGpsLoading(false)
+      },
+      { maximumAge: 120000, timeout: 8000 }
     )
   }, [])
 
   return (
-    <UserLocationContext.Provider value={{ userCoords, setUserCoords, referenceCoords, setReferenceCoords }}>
+    <UserLocationContext.Provider value={{
+      userCoords, setUserCoords,
+      referenceCoords, setReferenceCoords,
+      areaLabel, setAreaLabel,
+      gpsLoading,
+      outOfJaipur, outDismissed, dismissOutOfJaipur, switchToJaipur,
+      useCurrentLocation,
+    }}>
       {children}
     </UserLocationContext.Provider>
   )

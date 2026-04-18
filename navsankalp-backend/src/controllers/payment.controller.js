@@ -650,6 +650,7 @@ async function _convertToListing(pending, payment) {
         type: "Point",
         coordinates: [75.7873, 26.9124],
       },
+      photos: Array.isArray(data.photos) ? data.photos : [],
       tags: Array.isArray(data.tags) ? data.tags : [],
       hours: data.hours || {},
       bookingEnabled: !!data.bookingEnabled,

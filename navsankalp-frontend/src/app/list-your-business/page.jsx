@@ -230,6 +230,7 @@ export default function ListYourBusinessPage() {
     if (!form.address.line1.trim())                     { toast.error("Address is required"); return false; }
     if (!form.address.pincode)                          { toast.error("Pincode is required"); return false; }
     if (!/^\d{6}$/.test(form.address.pincode))          { toast.error("Pincode must be exactly 6 digits"); return false; }
+    if (photos.length < 2)                              { toast.error("Please upload at least 2 photos of your business"); return false; }
     return true;
   };
 
@@ -240,12 +241,18 @@ export default function ListYourBusinessPage() {
     setLoading(true);
     try {
       const coords = pinCoords || CITY_COORDS[form.address.city] || [75.7873, 26.9124];
-      const payload = {
+      const data = {
         ...form,
         tags: form.tags.split(",").map(t => t.trim()).filter(Boolean),
         location: { type:"Point", coordinates: coords },
       };
-      await api.put(`/payments/pending/${pendingId}/details`, payload);
+      // Build FormData so we can include photo files along with JSON fields
+      const fd = new FormData();
+      fd.append("json", JSON.stringify(data));
+      photos.forEach(f => fd.append("photos", f));
+      await api.put(`/payments/pending/${pendingId}/details`, fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
       goToStep(3);
     } catch (err) {
       toast.error(err.message || "Failed to save details. Please try again.");
@@ -626,7 +633,7 @@ export default function ListYourBusinessPage() {
             </label>
 
             <div className={styles.divider} />
-            <div className={styles.secSubHead}>📷 Photos <span className={styles.hint}>(optional — you can add later too)</span></div>
+            <div className={styles.secSubHead}>📷 Photos <span className={styles.hint}>(minimum 2 required)</span></div>
             {photos.length === 0 ? (
               <label className={styles.photoUpload}>
                 <input type="file" accept="image/*" multiple style={{ display:"none" }}

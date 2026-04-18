@@ -19,6 +19,13 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [savedIds, setSavedIds] = useState(new Set());
 
+  // ── Clear state when token expires (401 from api.js) ─
+  useEffect(() => {
+    const handleExpired = () => { setUser(null); setToken(null); setSavedIds(new Set()); }
+    window.addEventListener('auth:expired', handleExpired)
+    return () => window.removeEventListener('auth:expired', handleExpired)
+  }, [])
+
   // ── Load user on mount ────────────────────────────────
   useEffect(() => {
     const initAuth = async () => {
