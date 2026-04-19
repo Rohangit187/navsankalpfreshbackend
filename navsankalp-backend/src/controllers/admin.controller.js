@@ -13,14 +13,15 @@ const { redisClient } = require('../config/redis')
 // Supports: ?approved=false&hidden=false&name=sharma&city=mumbai&category=food-dining&page=1
 const adminGetListings = async (req, res) => {
   try {
-    const { approved, hidden, deleted, name, city, category, page = 1, limit = 20 } = req.query
+    const { approved, hidden, deleted, pendingPhotos, name, city, category, page = 1, limit = 20 } = req.query
     const skip  = (Number(page) - 1) * Number(limit)
     const query = {}
 
-    if (approved !== undefined) query.isApproved = approved === 'true'
-    if (hidden   !== undefined) query.isHidden   = hidden   === 'true'
-    if (deleted  !== undefined) query.isDeleted  = deleted  === 'true'
-    else                        query.isDeleted  = false     // default: don't show deleted
+    if (approved      !== undefined) query.isApproved = approved === 'true'
+    if (hidden        !== undefined) query.isHidden   = hidden   === 'true'
+    if (pendingPhotos === 'true')    query['photos.status'] = 'pending'
+    if (deleted       !== undefined) query.isDeleted  = deleted  === 'true'
+    else                             query.isDeleted  = false
 
     // Admin can search by business name
     if (name)     query.name            = new RegExp(name, 'i')
@@ -61,10 +62,21 @@ const approveListing = async (req, res) => {
     const listing = await Listing.findById(req.params.id).populate('owner', 'phone name email')
     if (!listing) return res.status(404).json({ error: 'Listing not found' })
 
+    const wasEdited = listing.isEdited  // capture before clearing
+
     listing.isApproved      = approved
+    listing.isEdited        = false
+    listing.editDiff        = null
     listing.verified        = verified || false
     listing.rejectionReason = approved ? null : (reason || 'Does not meet our guidelines')
     if (req.body.adminNotes) listing.adminNotes = req.body.adminNotes
+
+    // Approve all pending photos when approving the listing
+    if (approved) {
+      listing.photos = listing.photos.map(p =>
+        p.status === 'pending' ? { ...p.toObject(), status: 'approved' } : p
+      )
+    }
     await listing.save()
 
     // Invalidate cache
@@ -80,6 +92,11 @@ const approveListing = async (req, res) => {
         mail.listingApproved({
           to: listing.owner.email, ownerName: listing.owner.name,
           listingName: listing.name, listingId: listing._id,
+        }).catch(() => {})
+      } else if (wasEdited) {
+        mail.listingEditRejected({
+          to: listing.owner.email, ownerName: listing.owner.name,
+          listingName: listing.name, reason: listing.rejectionReason,
         }).catch(() => {})
       } else {
         mail.listingRejected({
@@ -98,11 +115,11 @@ const approveListing = async (req, res) => {
 // PUT /api/admin/listings/:id/feature
 const featureListing = async (req, res) => {
   try {
-    const listing = await Listing.findByIdAndUpdate(
-      req.params.id,
-      { featured: req.body.featured },
-      { new: true }
-    )
+    const { featured, featuredUntil } = req.body
+    const update = { featured }
+    if (featured && featuredUntil) update.featuredUntil = new Date(featuredUntil)
+    else if (!featured) update.featuredUntil = null
+    const listing = await Listing.findByIdAndUpdate(req.params.id, update, { new: true })
     try { await redisClient.del(`listing:${req.params.id}`) } catch (_) {}
     res.json({ listing })
   } catch (err) {
@@ -309,6 +326,7 @@ const adminAnalytics = async (req, res) => {
       totalReviews, reportedReviews,
       totalLeads, totalBookings,
       newUsersThisWeek, newListingsThisWeek,
+      pendingPhotoListings, reEditedListings,
     ] = await Promise.all([
       User.countDocuments({ isDeleted: false }),
       User.countDocuments({ isDeleted: false, isActive: true }),
@@ -321,6 +339,8 @@ const adminAnalytics = async (req, res) => {
       Booking.countDocuments({ isDeleted: false }),
       User.countDocuments({ createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } }),
       Listing.countDocuments({ createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } }),
+      Listing.countDocuments({ 'photos.status': 'pending', isDeleted: false }),
+      Listing.countDocuments({ isEdited: true, isDeleted: false }),
     ])
 
     res.json({
@@ -329,7 +349,102 @@ const adminAnalytics = async (req, res) => {
       totalReviews, reportedReviews,
       totalLeads, totalBookings,
       newUsersThisWeek, newListingsThisWeek,
+      pendingPhotoListings, reEditedListings,
     })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+}
+
+// PUT /api/admin/listings/:id/photos  { photoUrl, status: 'approved'|'rejected' }
+const adminUpdatePhotoStatus = async (req, res) => {
+  try {
+    const { photoUrl, status } = req.body
+    if (!photoUrl || !['approved', 'rejected'].includes(status))
+      return res.status(400).json({ error: 'photoUrl and status (approved|rejected) required' })
+
+    const listing = await Listing.findById(req.params.id)
+    if (!listing) return res.status(404).json({ error: 'Listing not found' })
+
+    const photo = listing.photos.find(p => p.url === photoUrl)
+    if (!photo) return res.status(404).json({ error: 'Photo not found' })
+
+    photo.status = status
+    await listing.save()
+    try { await redisClient.del(`listing:${listing._id}`) } catch (_) {}
+
+    res.json({ success: true, photos: listing.photos })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+}
+
+// POST /api/admin/listings/create-free
+// Admin creates a listing directly for any owner, bypassing payment
+const { uploadToStorage } = require('../middleware/upload')
+
+const adminCreateFreeListing = async (req, res) => {
+  try {
+    const {
+      ownerPhone, ownerEmail, name, category, phone,
+      altPhone, email, website, whatsapp, description,
+      subcategories, tags, address, location,
+      bookingEnabled, homeVisit,
+    } = req.body
+
+    if (!name || !category || !phone) return res.status(400).json({ error: 'name, category and phone are required' })
+
+    // Find owner by phone or email
+    let owner = null
+    if (ownerPhone) owner = await User.findOne({ phone: ownerPhone.replace(/\D/g,''), isDeleted: false })
+    if (!owner && ownerEmail) owner = await User.findOne({ email: ownerEmail.toLowerCase().trim(), isDeleted: false })
+    if (!owner) return res.status(404).json({ error: 'Owner not found. Make sure they have registered first.' })
+
+    const addressObj = typeof address === 'string' ? JSON.parse(address) : (address || {})
+    const subcatsArr  = typeof subcategories === 'string' ? JSON.parse(subcategories) : (subcategories || [])
+    const tagsArr     = typeof tags === 'string' ? tags.split(',').map(t => t.trim()).filter(Boolean) : (tags || [])
+    const coordsArr   = location
+      ? (typeof location === 'string' ? JSON.parse(location) : location)
+      : [75.7873, 26.9124] // fallback Jaipur coords
+
+    // Upload photos if provided
+    let photos = []
+    if (req.files?.length) {
+      const urls = await Promise.all(req.files.map(f => uploadToStorage(f, 'listings')))
+      photos = urls.map(url => ({ url, status: 'approved' }))
+    }
+
+    const listing = await Listing.create({
+      name,
+      category,
+      subcategory: subcatsArr[0] || '',
+      subcategories: subcatsArr,
+      phone,
+      altPhone:  altPhone  || '',
+      email:     email     || '',
+      website:   website   || '',
+      whatsapp:  whatsapp  || '',
+      description: description || '',
+      tags: tagsArr,
+      address: addressObj,
+      location: { type: 'Point', coordinates: coordsArr },
+      photos,
+      bookingEnabled: bookingEnabled === 'true' || bookingEnabled === true,
+      homeVisit:      homeVisit      === 'true' || homeVisit      === true,
+      owner: owner._id,
+      isApproved: true,
+      verified:   true,
+      isActive:   true,
+      plan: 'free',
+      planExpiresAt: null,
+    })
+
+    // Upgrade owner role if needed
+    if (owner.role === 'searcher') {
+      await User.findByIdAndUpdate(owner._id, { role: 'owner' })
+    }
+
+    res.status(201).json({ listing, ownerName: owner.name })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -340,5 +455,5 @@ module.exports = {
   approveListing, featureListing, hideListing, adminDeleteListing, addAdminNotes, setListingOffer,
   adminGetUsers, adminUpdateUser, adminDeleteUser,
   adminGetReviews, hideReview, adminDeleteReview,
-  adminAnalytics,
+  adminAnalytics, adminCreateFreeListing, adminUpdatePhotoStatus,
 }

@@ -10,12 +10,12 @@ import OutOfJaipurModal from "@/components/ui/OutOfJaipurModal";
 import "@/styles/globals.css";
 
 export const metadata = {
-  title: "Nav Sankalp — Dil se Dhondo, Yahi Mile",
+  title: "Navsankalp — Dil se Dhondo, Yahi Mile",
   description:
-    "Nav Sankalp — Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate, Plumbers, Hotels, Lawyers, Gyms and more near you. Book appointments online. Dil se Dhondo, Yahi Mile.",
+    "Navsankalp — Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate, Plumbers, Hotels, Lawyers, Gyms and more near you. Book appointments online. Dil se Dhondo, Yahi Mile.",
   themeColor: "#1B3A6B",
   icons: {
-    icon: "/icon.png",
+    icon: "/logo.jpeg",
   },
   keywords: [
     "local business directory Jaipur",
@@ -25,22 +25,22 @@ export const metadata = {
     "real estate Jaipur",
     "plumbers Jaipur",
     "book appointment Jaipur",
-    "Nav Sankalp",
+    "Navsankalp",
     "navsankalp",
     "business listing India",
   ],
   openGraph: {
-    title: "Nav Sankalp — Dil se Dhondo, Yahi Mile",
+    title: "Navsankalp — Dil se Dhondo, Yahi Mile",
     description:
       "Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate, Plumbers and more. Book appointments online.",
     url: "https://navsankalp.com",
-    siteName: "Nav Sankalp",
+    siteName: "Navsankalp",
     images: [
       {
         url: "https://navsankalp.com/logo2.png",
         width: 1200,
         height: 630,
-        alt: "Nav Sankalp — Dil se Dhondo, Yahi Mile",
+        alt: "Navsankalp — Dil se Dhondo, Yahi Mile",
       },
     ],
     locale: "en_IN",
@@ -48,7 +48,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Nav Sankalp — Dil se Dhondo, Yahi Mile",
+    title: "Navsankalp — Dil se Dhondo, Yahi Mile",
     description:
       "Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate and more.",
     images: ["https://navsankalp.com/logo2.png"],
@@ -64,14 +64,14 @@ const jsonLd = {
     {
       "@type": "Organization",
       "@id": "https://navsankalp.com/#organization",
-      name: "Nav Sankalp",
+      name: "Navsankalp",
       url: "https://navsankalp.com",
       logo: {
         "@type": "ImageObject",
         url: "https://navsankalp.com/logo2.png",
       },
       description:
-        "Nav Sankalp is Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate, Plumbers, Hotels and more.",
+        "Navsankalp is Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate, Plumbers, Hotels and more.",
       areaServed: {
         "@type": "City",
         name: "Jaipur",
@@ -82,7 +82,7 @@ const jsonLd = {
       "@type": "WebSite",
       "@id": "https://navsankalp.com/#website",
       url: "https://navsankalp.com",
-      name: "Nav Sankalp",
+      name: "Navsankalp",
       description: "Dil se Dhondo, Yahi Mile — Jaipur's Local Business Directory",
       publisher: { "@id": "https://navsankalp.com/#organization" },
       potentialAction: {

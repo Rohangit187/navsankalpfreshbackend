@@ -92,7 +92,7 @@
 .presetBtnRed:hover { background: #fee2e2; border-color: #f87171; }
 
 .hoursGrid { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.hourRow   { display: flex; align-items: center; gap: 10px; background: #f8fafc; border-radius: 9px; padding: 8px 12px; border: 1px solid var(--border); }
+.hourRow   { display: flex; align-items: center; gap: 10px; background: #f8fafc; border-radius: 9px; padding: 8px 12px; border: 1px solid var(--border); min-width: 0; overflow: hidden; }
 .hourRowClosed { background: #fef2f2; border-color: #fecaca; opacity: 0.8; }
 .dayLabel  { font-size: 12px; font-weight: 700; color: var(--navy); width: 34px; flex-shrink: 0; }
 .slotsWrap { display: flex; flex-direction: column; gap: 5px; flex: 1; }
@@ -112,7 +112,7 @@
   cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
-.timeInput { border: 1.5px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12px; font-family: inherit; outline: none; transition: border-color .2s; }
+.timeInput { border: 1.5px solid var(--border); border-radius: 7px; padding: 5px 8px; font-size: 12px; font-family: inherit; outline: none; transition: border-color .2s; box-sizing: border-box; min-width: 0; }
 .timeInput:focus { border-color: var(--orange); }
 .timeSep { font-size: 11px; color: var(--muted); }
 .dayToggleBtn { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 20px; border: none; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; }
@@ -191,4 +191,74 @@
   .page  { padding: 12px; }
   .stepper { gap: 0; }
   .stepLabel { font-size: 9px; }
+
+  /* Hours section — compact on mobile */
+  .section { padding: 16px 14px; }
+
+  .hourRow {
+    padding: 7px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .dayLabel {
+    width: 30px;
+    font-size: 11px;
+  }
+  .slotsWrap {
+    flex: 1;
+    min-width: 0;
+  }
+  .timeRange {
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  .timeInput {
+    padding: 4px 4px;
+    font-size: 11px;
+    width: 84px;
+    max-width: 84px;
+    min-width: 0;
+  }
+  .timeSep {
+    font-size: 10px;
+    flex-shrink: 0;
+  }
+  .dayToggleBtn {
+    font-size: 9px;
+    padding: 3px 8px;
+  }
+
+  /* Custom preset row — stack on very small screens */
+  .customPreset {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .customApplyBtn {
+    margin-left: 0;
+    width: 100%;
+    text-align: center;
+  }
+
+  /* Preset buttons — smaller on mobile */
+  .presetBtn {
+    font-size: 10px;
+    padding: 5px 10px;
+  }
+
+  /* Apply all button */
+  .applyAllBtn {
+    width: 100%;
+    text-align: center;
+    font-size: 11px;
+  }
+
+  /* Nav buttons stack on mobile */
+  .navRow {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+  .submitBtn, .cancelBtn {
+    width: 100%;
+    text-align: center;
+  }
 }

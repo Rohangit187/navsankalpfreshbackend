@@ -26,6 +26,8 @@ export default function OwnerDashboard() {
   const [leadFilter, setLeadFilter] = useState("all");
   const [closureModal, setClosureModal] = useState(null);
   const [closureDates, setClosureDates] = useState([]);
+  const [withdrawingId, setWithdrawingId] = useState(null);
+  const [resubmittingId, setResubmittingId] = useState(null);
   const [offerModal, setOfferModal]     = useState(null); // { id, name, offer }
   const [offerText, setOfferText]       = useState('');
   const [offerExpiry, setOfferExpiry]   = useState('');
@@ -232,6 +234,27 @@ export default function OwnerDashboard() {
     } catch (err) {
       toast.error(err.message);
     }
+  };
+
+  const handleWithdrawEdit = async (id) => {
+    if (!confirm("This will undo your recent changes and restore the previously approved listing. Continue?")) return;
+    setWithdrawingId(id);
+    try {
+      const res = await api.put(`/listings/${id}/withdraw-edit`);
+      setListings(prev => prev.map(l => l._id === id ? { ...l, ...res.listing } : l));
+      toast.success("✅ Changes withdrawn — your listing is live again!");
+    } catch (err) { toast.error(err.message || "Failed to withdraw"); }
+    finally { setWithdrawingId(null); }
+  };
+
+  const handleResubmit = async (id) => {
+    setResubmittingId(id);
+    try {
+      const res = await api.put(`/listings/${id}/resubmit`);
+      setListings(prev => prev.map(l => l._id === id ? { ...l, ...res.listing } : l));
+      toast.success("🔄 Resubmitted! Admin will review shortly.");
+    } catch (err) { toast.error(err.message || "Failed to resubmit"); }
+    finally { setResubmittingId(null); }
   };
 
   if (authLoading || loading) return <Loader page text="Loading dashboard…" />;
@@ -530,67 +553,87 @@ export default function OwnerDashboard() {
                     <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
                       {l.isApproved ? (
                         <span className="badge badge-green">✓ Approved</span>
+                      ) : l.rejectionReason ? (
+                        <span className="badge badge-red">❌ Rejected</span>
                       ) : (
-                        <span className="badge badge-orange">
-                          ⏳ Pending Approval
-                        </span>
+                        <span className="badge badge-orange">⏳ Pending Approval</span>
                       )}
-                      <span className="badge badge-blue">
-                        {l.viewCount || 0} views
-                      </span>
-                      {l.rating > 0 && (
-                        <span className="badge badge-blue">
-                          ★ {l.rating?.toFixed(1)}
-                        </span>
-                      )}
-                      {l.planExpiresAt && (() => {
-                        const exp = new Date(l.planExpiresAt);
-                        const now = new Date();
-                        const daysLeft = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
-                        const expired  = daysLeft <= 0;
-                        const soon     = daysLeft > 0 && daysLeft <= 30;
-                        return (
-                          <span className={`badge ${expired ? "badge-red" : soon ? "badge-orange" : "badge-green"}`}
-                            title={`Plan expires ${exp.toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" })}`}>
-                            {expired
-                              ? "⚠ Expired"
-                              : soon
-                                ? `⏰ ${daysLeft}d left`
-                                : `✓ Active till ${exp.toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric" })}`}
-                          </span>
-                        );
-                      })()}
+                      {l.isEdited && !l.isApproved && <span className="badge badge-orange">✏️ Changes pending</span>}
+                      <span className="badge badge-blue">{l.viewCount || 0} views</span>
+                      {l.rating > 0 && <span className="badge badge-blue">★ {l.rating?.toFixed(1)}</span>}
+                      {l.plan === 'premium' && <span className="badge badge-green">✓ Premium (Lifetime)</span>}
+                      {(() => { const p = l.photos?.filter(p => p.status === 'pending').length; return p > 0 ? <span className="badge badge-orange">📷 {p} photo{p > 1 ? 's' : ''} pending review</span> : null; })()}
                     </div>
+
+                    {/* ── Rejection notice + action panel ── */}
+                    {!l.isApproved && l.rejectionReason && (
+                      <div style={{ marginTop: 10, background: "#fff1f1", border: "1.5px solid #fca5a5", borderRadius: 10, padding: "10px 14px" }}>
+                        <div style={{ fontSize: 12, color: "#7f1d1d", fontWeight: 700, marginBottom: 4 }}>
+                          {l.isEdited ? "⚠️ Your recent changes were rejected" : "❌ Listing rejected"}
+                        </div>
+                        <div style={{ fontSize: 11, color: "#991b1b", marginBottom: 10 }}>
+                          <strong>Admin reason:</strong> {l.rejectionReason}
+                        </div>
+
+                        {l.isEdited ? (
+                          /* Re-edit was rejected: two choices */
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            <button
+                              onClick={() => handleWithdrawEdit(l._id)}
+                              disabled={withdrawingId === l._id}
+                              style={{ padding: "7px 14px", borderRadius: 8, border: "1.5px solid #dc2626", background: "#fff", color: "#dc2626", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                            >
+                              {withdrawingId === l._id ? "Withdrawing…" : "↩ Withdraw Changes"}
+                            </button>
+                            <button
+                              onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}
+                              style={{ padding: "7px 14px", borderRadius: 8, border: "1.5px solid #f59e0b", background: "#fffbeb", color: "#92400e", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                            >
+                              ✏️ Fix Changes
+                            </button>
+                            <button
+                              onClick={() => handleResubmit(l._id)}
+                              disabled={resubmittingId === l._id}
+                              style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: "#1B3A6B", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                            >
+                              {resubmittingId === l._id ? "Resubmitting…" : "🔄 Resubmit As-Is"}
+                            </button>
+                          </div>
+                        ) : (
+                          /* First-time rejection: fix and resubmit */
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            <button
+                              onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}
+                              style={{ padding: "7px 16px", borderRadius: 8, border: "none", background: "#E8763A", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                            >
+                              ✏️ Fix & Resubmit
+                            </button>
+                            <button
+                              onClick={() => handleResubmit(l._id)}
+                              disabled={resubmittingId === l._id}
+                              style={{ padding: "7px 14px", borderRadius: 8, border: "1.5px solid #6b7280", background: "#fff", color: "#6b7280", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                            >
+                              {resubmittingId === l._id ? "Resubmitting…" : "🔄 Resubmit As-Is"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className={styles.listingBtns}>
-                    <button
-                      className={styles.editBtn}
-                      onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}
-                    >
+                    <button className={styles.editBtn} data-tooltip="Update your listing details, contact info & hours" onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}>
                       ✏️ Edit
                     </button>
-                    <button
-                      className={styles.viewBtn}
-                      onClick={() => router.push(`/listing/${l._id}`)}
-                    >
+                    <button className={styles.viewBtn} data-tooltip="See your listing page as customers see it" onClick={() => router.push(`/listing/${l._id}`)}>
                       👁 View
                     </button>
-                    <button
-                      className={styles.closureBtn}
-                      onClick={() => openClosureModal(l)}
-                    >
-                      🗓 Closure
+                    <button className={styles.closureBtn} data-tooltip="Mark dates when your shop will be closed (holidays, breaks etc.)" onClick={() => openClosureModal(l)}>
+                      🔒 Shop Closed Days
                     </button>
-                    <button
-                      className={styles.offerBtn}
-                      onClick={() => openOfferModal(l)}
-                    >
+                    <button className={styles.offerBtn} data-tooltip="Add a discount or special deal to attract more customers" onClick={() => openOfferModal(l)}>
                       🏷 {l.offer?.text ? 'Edit Offer' : 'Add Offer'}
                     </button>
-                    <button
-                      className={styles.photoBtn}
-                      onClick={() => openPhotoModal(l)}
-                    >
+                    <button className={styles.photoBtn} data-tooltip="Add, remove or manage your listing photos" onClick={() => openPhotoModal(l)}>
                       📷 Photos {l.photos?.length ? `(${l.photos.length})` : ""}
                     </button>
                   </div>
@@ -818,8 +861,8 @@ export default function OwnerDashboard() {
       {closureModal && (
         <div className={styles.modalOverlay} onClick={() => setClosureModal(null)}>
           <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <h3 className={styles.modalTitle}>Temporary Closure — {closureModal.name}</h3>
-            <p className={styles.modalSub}>Set dates when your business will be closed (e.g. holidays, renovation).</p>
+            <h3 className={styles.modalTitle}>🔒 Shop Closed Days — {closureModal.name}</h3>
+            <p className={styles.modalSub}>Add dates when your shop will be closed — holidays, festivals, renovation, etc. Customers will see "Closed" on these days.</p>
             <div className={styles.closureDates}>
               {closureDates.map((cd, i) => (
                 <div key={i} className={styles.closureRow}>
@@ -849,7 +892,7 @@ export default function OwnerDashboard() {
                 className={styles.addRowBtn}
                 onClick={() => setClosureDates((prev) => [...prev, { from: "", to: "", reason: "" }])}
               >
-                + Add date range
+                + Add another closed period
               </button>
             </div>
             <div className={styles.modalActions}>

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import styles from './not-found.module.css'
 
 export const metadata = {
-  title: 'Page Not Found | Nav Sankalp',
+  title: 'Page Not Found | Navsankalp',
 }
 
 export default function NotFound() {

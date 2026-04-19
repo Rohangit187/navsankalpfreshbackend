@@ -12,11 +12,12 @@ cloudinary.config({
 
 // ── Multer (memory storage, 20MB accept limit) ────────────────
 const storage    = multer.memoryStorage()
+const ALLOWED_EXTS  = ['.jpg', '.jpeg', '.png', '.webp']
+const ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp']
 const fileFilter = (req, file, cb) => {
-  const allowed = ['.jpg', '.jpeg', '.png', '.webp']
-  const ext     = path.extname(file.originalname).toLowerCase()
-  if (allowed.includes(ext)) cb(null, true)
-  else cb(new Error('Only jpg, jpeg, png, webp allowed'), false)
+  const ext = path.extname(file.originalname).toLowerCase()
+  if (ALLOWED_EXTS.includes(ext) && ALLOWED_MIMES.includes(file.mimetype)) cb(null, true)
+  else cb(new Error('Only jpg, jpeg, png, webp images are allowed'), false)
 }
 const upload      = multer({ storage, limits: { fileSize: 20 * 1024 * 1024 }, fileFilter })
 const uploadLarge = upload

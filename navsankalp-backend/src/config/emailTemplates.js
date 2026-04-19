@@ -598,6 +598,117 @@ const newListingPaid = ({
   ),
 });
 
+// ── 20. Listing submitted — to owner (awaiting review) ────────
+const listingSubmitted = ({ ownerName, listingName }) => ({
+  subject: `Listing Received — ${listingName}`,
+  html: wrap(
+    "Listing Received",
+    `
+    ${heading("We've Received Your Listing")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body(`Thank you for submitting <strong>${listingName}</strong> on ${APP_NAME}.`)}
+    ${body("Our team will review your listing and approve it within <strong>2 working days</strong>. You'll receive another email once it's live.")}
+    <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:14px 18px;margin:18px 0;">
+      <p style="margin:0;font-size:13px;color:#166534;font-weight:700;">⏳ Review Timeline</p>
+      <p style="margin:6px 0 0;font-size:12px;color:#166534;">Most listings are approved within 1–2 working days. We'll notify you by email as soon as it's live.</p>
+    </div>
+    ${body("While you wait, you can log in to your dashboard to track status or make edits:")}
+    ${btn("Go to Owner Dashboard", `${APP_URL}/owner/dashboard`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you for choosing ${APP_NAME}.<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 21. Listing edit rejected — to owner (re-edit was rejected) ──
+const listingEditRejected = ({ ownerName, listingName, reason }) => ({
+  subject: `Listing Update Not Approved — ${listingName}`,
+  html: wrap(
+    "Listing Update Not Approved",
+    `
+    ${heading("Your Changes Could Not Be Approved")}
+    ${sub(`Hi ${ownerName},`)}
+    ${body(`The recent changes you made to <strong>${listingName}</strong> could not be approved.`)}
+    ${infoTable(`
+      ${infoRow("Reason", reason || "Changes do not meet our listing guidelines")}
+    `)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      Your original approved listing is still live. From your dashboard you can:
+    </p>
+    <ul style="font-size:13px;color:#374151;line-height:2;padding-left:20px;margin:0 0 18px;">
+      <li><strong>Withdraw</strong> the changes to keep your original live listing</li>
+      <li><strong>Fix</strong> the changes and resubmit</li>
+      <li><strong>Resubmit as-is</strong> for another review</li>
+    </ul>
+    ${btn("Manage My Listing", `${APP_URL}/owner/dashboard`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">Thank you,<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 22. Booking reminder — to user (day before booking) ───────
+const bookingReminderUser = ({ customerName, listingName, date, time, address }) => ({
+  subject: `Reminder: Your Booking Tomorrow — ${listingName}`,
+  html: wrap(
+    "Booking Reminder",
+    `
+    ${heading("Booking Reminder")}
+    ${sub(`Hi ${customerName},`)}
+    ${body(`Just a reminder — your booking at <strong>${listingName}</strong> is tomorrow!`)}
+    ${infoTable(`
+      ${infoRow("Business", listingName)}
+      ${infoRow("Date", date)}
+      ${infoRow("Time", time)}
+      ${address ? infoRow("Address", address) : ""}
+    `)}
+    <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:16px;">
+      Please arrive a few minutes early. If you need to cancel, please do so from your bookings page.
+    </p>
+    ${btn("View My Bookings", `${APP_URL}/my-bookings`)}
+    <p style="font-size:13px;color:#374151;margin-top:24px;">See you tomorrow!<br/><strong>Team ${APP_NAME}</strong></p>
+  `,
+  ),
+});
+
+// ── 23. Owner nightly booking digest (tomorrow's bookings) ─────
+const ownerBookingDigest = ({ ownerName, bookings }) => {
+  const rows = bookings.map(b =>
+    `<tr>
+      <td style="padding:8px 12px;font-size:13px;color:#1B3A6B;font-weight:700;border-bottom:1px solid #f0f0f0;">${b.contactName}</td>
+      <td style="padding:8px 12px;font-size:13px;color:#374151;border-bottom:1px solid #f0f0f0;">${b.time}</td>
+      <td style="padding:8px 12px;font-size:13px;color:#374151;border-bottom:1px solid #f0f0f0;">${b.contactPhone}</td>
+      <td style="padding:8px 12px;font-size:12px;color:#6b7280;border-bottom:1px solid #f0f0f0;">${b.listingName}</td>
+    </tr>`
+  ).join('');
+
+  return {
+    subject: `Tomorrow's Bookings — ${bookings.length} appointment${bookings.length > 1 ? 's' : ''} confirmed`,
+    html: wrap(
+      "Tomorrow's Bookings",
+      `
+      ${heading(`Tomorrow's Bookings (${bookings.length})`)}
+      ${sub(`Hi ${ownerName},`)}
+      ${body(`You have <strong>${bookings.length} confirmed booking${bookings.length > 1 ? 's' : ''}</strong> scheduled for tomorrow. Here's a quick overview:`)}
+      <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin-top:16px;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
+        <thead>
+          <tr style="background:#1B3A6B;">
+            <th style="padding:10px 12px;font-size:12px;color:#fff;text-align:left;font-weight:700;">Customer</th>
+            <th style="padding:10px 12px;font-size:12px;color:#fff;text-align:left;font-weight:700;">Time</th>
+            <th style="padding:10px 12px;font-size:12px;color:#fff;text-align:left;font-weight:700;">Phone</th>
+            <th style="padding:10px 12px;font-size:12px;color:#fff;text-align:left;font-weight:700;">Listing</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p style="font-size:13px;color:#374151;line-height:1.7;margin-top:18px;">
+        Please be ready on time. You can manage all bookings from your dashboard.
+      </p>
+      ${btn("Open Dashboard", `${APP_URL}/owner/dashboard`, "#1B3A6B")}
+      <p style="font-size:13px;color:#374151;margin-top:24px;">Good luck tomorrow!<br/><strong>Team ${APP_NAME}</strong></p>
+    `,
+    ),
+  };
+};
+
 module.exports = {
   welcome,
   loginNotification,
@@ -609,6 +720,8 @@ module.exports = {
   bookingCancelledUser,
   listingApproved,
   listingRejected,
+  listingSubmitted,
+  listingEditRejected,
   newLead,
   newReview,
   otpEmail,
@@ -618,4 +731,6 @@ module.exports = {
   ticketCreated,
   ticketAdminReply,
   ticketUserReply,
+  bookingReminderUser,
+  ownerBookingDigest,
 };

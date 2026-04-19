@@ -1,17 +1,11 @@
 const { createClient } = require("redis");
-const Queue = require("bull"); // Import Queue directly
+const Queue = require("bull");
+const IORedis = require("ioredis");
 
-// const redisClient = createClient({
-//   url: process.env.REDIS_URL,
-//   // Needed for Upstash (rediss://) — harmless for local redis://
-//   socket: {
-//     tls: process.env.REDIS_URL?.startsWith('rediss://'),
-//     rejectUnauthorized: false,
-//   },
-// })
-
+const isTLS = process.env.REDIS_URL?.startsWith('rediss://');
 const redisClient = createClient({
   url: process.env.REDIS_URL,
+  socket: isTLS ? { tls: true, rejectUnauthorized: false } : undefined,
 });
 
 redisClient.on("error", (err) => console.error("Redis error:", err));
@@ -26,10 +20,19 @@ const connectRedis = async () => {
 };
 
 // ── Job queues ────────────────────────────────────────────
+// Use createClient so ioredis retries silently on Upstash idle-disconnect
+const makeIORedis = () => new IORedis(process.env.REDIS_URL, {
+  tls: isTLS ? { rejectUnauthorized: false } : undefined,
+  maxRetriesPerRequest: null,
+  enableReadyCheck: false,
+  retryStrategy: (times) => Math.min(times * 200, 5000),
+});
+
 const queueOpts = {
-  redis: process.env.REDIS_URL,
+  createClient: () => makeIORedis(),
   settings: { maxStalledCount: 0 },
 };
+
 const notificationQueue = new Queue("notifications", queueOpts);
 const emailQueue        = new Queue("emails",        queueOpts);
 const bookingQueue      = new Queue("bookings",      queueOpts);

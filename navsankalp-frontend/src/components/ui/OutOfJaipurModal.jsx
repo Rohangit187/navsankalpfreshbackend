@@ -15,7 +15,7 @@ export default function OutOfJaipurModal() {
         <div className={styles.icon}>📍</div>
         <h2 className={styles.title}>You're outside Jaipur</h2>
         <p className={styles.body}>
-          Nav Sankalp currently serves <strong>Jaipur</strong> and surrounding areas within 100&nbsp;km.
+          Navsankalp currently serves <strong>Jaipur</strong> and surrounding areas within 100&nbsp;km.
           Your location appears to be outside this zone.
         </p>
         <div className={styles.actions}>

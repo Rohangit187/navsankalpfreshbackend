@@ -6,6 +6,7 @@ import api from "@/lib/api";
 import { trackSearch, trackClick } from "@/lib/analytics";
 import styles from "./page.module.css";
 import Loader from "@/components/ui/Loader";
+import CalIcon from "@/components/ui/CalIcon";
 import LoginModal from "@/components/auth/LoginModal";
 import { useUserLocation } from "@/context/UserLocationContext";
 import { useAuth } from "@/context/AuthContext";
@@ -78,7 +79,8 @@ export default function HomePage() {
   const router = useRouter();
   const searchRef = useRef(null);
   const cityDropRef = useRef(null);
-  const { referenceCoords, setReferenceCoords, areaLabel, gpsLoading } = useUserLocation() || {};
+  const { referenceCoords, setReferenceCoords, areaLabel, gpsLoading } =
+    useUserLocation() || {};
   const { user } = useAuth() || {};
 
   const gateAction = (reason, fn) => (e) => {
@@ -170,14 +172,20 @@ export default function HomePage() {
     const trimmed = q.trim();
     setSuggest({ businesses: [], categories: [] });
     setShowSuggest(false);
-    trackSearch({ query: trimmed, city, source: 'hero', resultsCount: null });
+    trackSearch({ query: trimmed, city, source: "hero", resultsCount: null });
     if (trimmed)
-      router.push(`/search?q=${encodeURIComponent(trimmed)}&city=${encodeURIComponent(city)}`);
+      router.push(
+        `/search?q=${encodeURIComponent(trimmed)}&city=${encodeURIComponent(city)}`,
+      );
     else router.push(`/search?city=${encodeURIComponent(city)}`);
   };
 
   // ── Hero search autocomplete (150ms debounce) ─────────────
-  const [suggest, setSuggest] = useState({ businesses: [], categories: [], total: 0 });
+  const [suggest, setSuggest] = useState({
+    businesses: [],
+    categories: [],
+    total: 0,
+  });
   const [showSuggest, setShowSuggest] = useState(false);
   const [suggestLoading, setSuggestLoading] = useState(false);
   const suggestTimer = useRef(null);
@@ -193,7 +201,9 @@ export default function HomePage() {
     setSuggestLoading(true);
     suggestTimer.current = setTimeout(async () => {
       try {
-        const data = await api.get(`/listings/suggest?q=${encodeURIComponent(val)}&city=${encodeURIComponent(city)}`);
+        const data = await api.get(
+          `/listings/suggest?q=${encodeURIComponent(val)}&city=${encodeURIComponent(city)}`,
+        );
         setSuggest(data);
         setShowSuggest(true);
       } catch (_) {}
@@ -239,7 +249,7 @@ export default function HomePage() {
       if (unique.length > 0)
         setNearbyLocalities(unique.map((a) => ({ label: a, lat, lng })));
     } catch (err) {
-      console.warn('[Hero] resolveNearby failed:', err);
+      console.warn("[Hero] resolveNearby failed:", err);
     }
   };
 
@@ -252,7 +262,10 @@ export default function HomePage() {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
-          await resolveNearbyFromCoords(pos.coords.latitude, pos.coords.longitude);
+          await resolveNearbyFromCoords(
+            pos.coords.latitude,
+            pos.coords.longitude,
+          );
         } catch (_) {}
       },
       () => {}, // silently ignore if denied/unavailable
@@ -265,11 +278,14 @@ export default function HomePage() {
     setDetectingHero(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        await resolveNearbyFromCoords(pos.coords.latitude, pos.coords.longitude);
+        await resolveNearbyFromCoords(
+          pos.coords.latitude,
+          pos.coords.longitude,
+        );
         setDetectingHero(false);
       },
       (err) => {
-        console.warn('[Hero] detectHero GPS error:', err.code);
+        console.warn("[Hero] detectHero GPS error:", err.code);
         setDetectingHero(false);
       },
       { maximumAge: 60000, timeout: 15000, enableHighAccuracy: false },
@@ -400,15 +416,32 @@ export default function HomePage() {
 
             {/* ── Merged Search ── */}
             {/* cityDropRef on heroSearchBox so city dropdown + mobile pill are both inside it */}
-            <div className={styles.heroSearchBox} ref={(el) => { searchRef.current = el; cityDropRef.current = el; }}>
-
+            <div
+              className={styles.heroSearchBox}
+              ref={(el) => {
+                searchRef.current = el;
+                cityDropRef.current = el;
+              }}
+            >
               {/* Mobile location pill — shown above search bar on small screens, hidden on desktop */}
               <button
                 className={styles.heroMobileLocation}
                 onClick={openCityDrop}
               >
-                <span className={styles.heroMobileLocationDot} style={gpsLoading ? { background: "#f59e0b", animation: "pulse 1s infinite" } : {}} />
-                <span>{gpsLoading ? "Locating…" : (cityDisplay || "Jaipur")}</span>
+                <span
+                  className={styles.heroMobileLocationDot}
+                  style={
+                    gpsLoading
+                      ? {
+                          background: "#f59e0b",
+                          animation: "pulse 1s infinite",
+                        }
+                      : {}
+                  }
+                />
+                <span>
+                  {gpsLoading ? "Locating…" : cityDisplay || "Jaipur"}
+                </span>
                 <span className={styles.heroMobileLocationChevron}>▾</span>
               </button>
               <div className={styles.heroSearchInner}>
@@ -433,7 +466,9 @@ export default function HomePage() {
                   value={heroQuery}
                   onChange={(e) => handleHeroInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleHeroSearch()}
-                  onFocus={() => heroQuery.trim().length >= 2 && setShowSuggest(true)}
+                  onFocus={() =>
+                    heroQuery.trim().length >= 2 && setShowSuggest(true)
+                  }
                   autoComplete="off"
                 />
                 <button
@@ -445,49 +480,75 @@ export default function HomePage() {
               </div>
 
               {/* Autocomplete dropdown */}
-              {showSuggest && (suggest.businesses.length > 0 || suggest.categories.length > 0) && (
-                <div className={styles.heroSugDrop}>
-                  {suggest.categories.length > 0 && (
-                    <>
-                      <div className={styles.heroSugLabel}>Categories</div>
-                      {suggest.categories.map((c) => (
-                        <button key={c.slug} className={styles.heroSugItem}
-                          onMouseDown={() => {
-                            setShowSuggest(false);
-                            trackClick({ query: heroQuery, city, source: 'hero', category: c.slug });
-                            router.push(`/search?category=${c.slug}&city=${encodeURIComponent(city)}`);
-                          }}>
-                          <span>{c.emoji}</span>
-                          <span>{c.label}</span>
-                        </button>
-                      ))}
-                    </>
-                  )}
-                  {suggest.businesses.length > 0 && (
-                    <>
-                      <div className={styles.heroSugLabel}>Businesses</div>
-                      {suggest.businesses.map((b) => (
-                        <button key={b._id} className={styles.heroSugItem}
-                          onMouseDown={() => {
-                            setShowSuggest(false);
-                            trackClick({ query: heroQuery, city, source: 'hero', listingId: b._id, listingName: b.name });
-                            router.push(`/listing/${b._id}`);
-                          }}>
-                          <span>🏢</span>
-                          <span className={styles.heroSugBizName}>
-                            {b.name}
-                            <small>{b.subcategory} · {b.address?.city}</small>
-                          </span>
-                        </button>
-                      ))}
-                    </>
-                  )}
-                  <button className={styles.heroSugAll}
-                    onMouseDown={() => handleHeroSearch()}>
-                    See all {suggest.total > 0 ? `${suggest.total} ` : ''}results for "{heroQuery}" →
-                  </button>
-                </div>
-              )}
+              {showSuggest &&
+                (suggest.businesses.length > 0 ||
+                  suggest.categories.length > 0) && (
+                  <div className={styles.heroSugDrop}>
+                    {suggest.categories.length > 0 && (
+                      <>
+                        <div className={styles.heroSugLabel}>Categories</div>
+                        {suggest.categories.map((c) => (
+                          <button
+                            key={c.slug}
+                            className={styles.heroSugItem}
+                            onMouseDown={() => {
+                              setShowSuggest(false);
+                              trackClick({
+                                query: heroQuery,
+                                city,
+                                source: "hero",
+                                category: c.slug,
+                              });
+                              router.push(
+                                `/search?category=${c.slug}&city=${encodeURIComponent(city)}`,
+                              );
+                            }}
+                          >
+                            <span>{c.emoji}</span>
+                            <span>{c.label}</span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    {suggest.businesses.length > 0 && (
+                      <>
+                        <div className={styles.heroSugLabel}>Businesses</div>
+                        {suggest.businesses.map((b) => (
+                          <button
+                            key={b._id}
+                            className={styles.heroSugItem}
+                            onMouseDown={() => {
+                              setShowSuggest(false);
+                              trackClick({
+                                query: heroQuery,
+                                city,
+                                source: "hero",
+                                listingId: b._id,
+                                listingName: b.name,
+                              });
+                              router.push(`/listing/${b._id}`);
+                            }}
+                          >
+                            <span>🏢</span>
+                            <span className={styles.heroSugBizName}>
+                              {b.name}
+                              <small>
+                                {b.subcategory} · {b.address?.city}
+                              </small>
+                            </span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                    <button
+                      className={styles.heroSugAll}
+                      onMouseDown={() => handleHeroSearch()}
+                    >
+                      See all {suggest.total > 0 ? `${suggest.total} ` : ""}
+                      results for "{heroQuery}" →
+                    </button>
+                  </div>
+                )}
 
               {/* City dropdown — at heroSearchBox level so it aligns correctly on both mobile and desktop */}
               {showCityDrop && (
@@ -498,25 +559,41 @@ export default function HomePage() {
                     disabled={detectingHero}
                   >
                     <span>{detectingHero ? "⏳" : "📍"}</span>
-                    <span>{detectingHero ? "Detecting…" : "Detect my location"}</span>
+                    <span>
+                      {detectingHero ? "Detecting…" : "Detect my location"}
+                    </span>
                   </button>
                   <div className={styles.heroCityDropDivider} />
                   {nearbyLocalities.length > 0 && (
                     <>
-                      <div className={styles.heroCityDropSec}>📍 Nearby You</div>
+                      <div className={styles.heroCityDropSec}>
+                        📍 Nearby You
+                      </div>
                       {nearbyLocalities.map((loc) => (
-                        <button key={loc.label} className={styles.heroCityDropItem}
-                          onMouseDown={() => applyHeroCity(loc.label, loc.lat, loc.lng)}>
+                        <button
+                          key={loc.label}
+                          className={styles.heroCityDropItem}
+                          onMouseDown={() =>
+                            applyHeroCity(loc.label, loc.lat, loc.lng)
+                          }
+                        >
                           {loc.label}
                         </button>
                       ))}
                       <div className={styles.heroCityDropDivider} />
                     </>
                   )}
-                  <div className={styles.heroCityDropSec}>🏙 Jaipur Localities</div>
+                  <div className={styles.heroCityDropSec}>
+                    🏙 Jaipur Localities
+                  </div>
                   {JAIPUR_LOCALITIES.map((loc) => (
-                    <button key={loc.label} className={styles.heroCityDropItem}
-                      onMouseDown={() => applyHeroCity(loc.label, loc.lat, loc.lng)}>
+                    <button
+                      key={loc.label}
+                      className={styles.heroCityDropItem}
+                      onMouseDown={() =>
+                        applyHeroCity(loc.label, loc.lat, loc.lng)
+                      }
+                    >
                       {loc.label}
                     </button>
                   ))}
@@ -859,7 +936,7 @@ export default function HomePage() {
                             className={styles.cardActionBook}
                             onClick={(e) => openBooking(e, b)}
                           >
-                            📅 Book
+                            <CalIcon size={13} style={{ marginRight: 4 }} /> Book
                           </button>
                         )}
                         <button
@@ -1070,7 +1147,7 @@ export default function HomePage() {
                                 className={styles.cardActionBook}
                                 onClick={(e) => openBooking(e, b)}
                               >
-                                📅 Book
+                                <CalIcon size={13} style={{ marginRight: 4 }} /> Book
                               </button>
                             )}
                             <button
@@ -1431,7 +1508,7 @@ export default function HomePage() {
                                     className={styles.cardActionBook}
                                     onClick={(e) => openBooking(e, b)}
                                   >
-                                    📅 Book
+                                    <CalIcon size={13} style={{ marginRight: 4 }} /> Book
                                   </button>
                                 )}
                                 <button
@@ -1604,7 +1681,7 @@ export default function HomePage() {
                               className={styles.cardActionBook}
                               onClick={(e) => openBooking(e, b)}
                             >
-                              📅 Book
+                              <CalIcon size={13} style={{ marginRight: 4 }} /> Book
                             </button>
                           )}
                           <button
@@ -1835,7 +1912,7 @@ export default function HomePage() {
             <div>
               <p className={styles.ctaLabel}>For Business Owners</p>
               <h2 className={styles.ctaTitle}>
-                Get a Premium Listing on Nav Sankalp
+                Get a Premium Listing on Navsankalp
               </h2>
               <p className={styles.ctaSub}>
                 Join businesses already getting calls, bookings &amp; leads

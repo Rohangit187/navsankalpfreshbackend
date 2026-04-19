@@ -9,20 +9,20 @@ export async function generateMetadata({ params }) {
     const city = l.address?.city ? ` in ${l.address.city}` : ''
     const cat  = l.subcategory || l.category?.replace(/-/g, ' ') || ''
     return {
-      title: `${l.name}${city} | Nav Sankalp`,
+      title: `${l.name}${city} | Navsankalp`,
       description: l.description
         ? l.description.slice(0, 155)
-        : `${l.name} — ${cat}${city}. Find contact, reviews, timings and book appointments on Nav Sankalp.`,
+        : `${l.name} — ${cat}${city}. Find contact, reviews, timings and book appointments on Navsankalp.`,
       openGraph: {
-        title: `${l.name} | Nav Sankalp`,
+        title: `${l.name} | Navsankalp`,
         description: l.description?.slice(0, 155) || `${cat}${city}`,
         images: l.photos?.[0]?.url ? [{ url: l.photos[0].url }] : [],
       },
     }
   } catch {
     return {
-      title: 'Business Listing | Nav Sankalp',
-      description: 'Find local businesses, read reviews, and book appointments on Nav Sankalp.',
+      title: 'Business Listing | Navsankalp',
+      description: 'Find local businesses, read reviews, and book appointments on Navsankalp.',
     }
   }
 }

@@ -366,21 +366,9 @@ const initiatePayment = async (req, res) => {
       description: `Premium Listing — ${plan.name}`,
     });
 
-    // Two-step update — MongoDB forbids $set on array element path + $push on same array in one call
+    // Two-step update — MongoDB forbids $set on array element path + $push on same array in one call.
+    // Step 1 first: push new attempt so callback arriving between steps always finds it.
     const now = new Date();
-    // Step 1: mark any previously-pending attempts as abandoned
-    await PendingListing.findByIdAndUpdate(
-      pending._id,
-      {
-        $set: {
-          "paymentAttempts.$[elem].outcome": "abandoned",
-          "paymentAttempts.$[elem].resolvedAt": now,
-        },
-      },
-      { arrayFilters: [{ "elem.outcome": "pending" }] },
-    );
-
-    // Step 2: push the new attempt + update stage fields
     await PendingListing.findByIdAndUpdate(pending._id, {
       $set: {
         stage: "payment_initiated",
@@ -397,6 +385,18 @@ const initiatePayment = async (req, res) => {
       },
       $inc: { paymentAttemptCount: 1 },
     });
+
+    // Step 2: mark any previously-pending attempts (other than the one just pushed) as abandoned
+    await PendingListing.findByIdAndUpdate(
+      pending._id,
+      {
+        $set: {
+          "paymentAttempts.$[elem].outcome": "abandoned",
+          "paymentAttempts.$[elem].resolvedAt": now,
+        },
+      },
+      { arrayFilters: [{ "elem.outcome": "pending", "elem.txnId": { $ne: merchantTransId } }] },
+    );
 
     res.json({
       success: true,
@@ -656,9 +656,7 @@ async function _convertToListing(pending, payment) {
       bookingEnabled: !!data.bookingEnabled,
       homeVisit: !!data.homeVisit,
       plan: "premium",
-      planExpiresAt: plan?.validityDays
-        ? new Date(Date.now() + plan.validityDays * 24 * 60 * 60 * 1000)
-        : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      planExpiresAt: null,
       planPaymentId: String(payment._id),
       isApproved: false,
       isActive: true,

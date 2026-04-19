@@ -5,6 +5,7 @@ const {
   getMyListings, getMyListingById, getListingStats,
   createListing, updateListing, setCoverPhoto, deletePhoto, deleteListing,
   saveListing, getSavedListings,
+  withdrawEdit, resubmitListing,
 } = require('../controllers/listing.controller')
 const verifyToken = require('../middleware/verifyToken')
 const verifyRole  = require('../middleware/verifyRole')
@@ -159,6 +160,8 @@ router.put('/:id/closed-dates', verifyToken, verifyRole('owner', 'admin'), async
     res.status(500).json({ error: err.message })
   }
 })
+router.put('/:id/withdraw-edit', verifyToken, verifyRole('owner'), withdrawEdit)
+router.put('/:id/resubmit',      verifyToken, verifyRole('owner'), resubmitListing)
 router.put('/:id/photo/cover', verifyToken, verifyRole('owner', 'admin'), setCoverPhoto)
 router.delete('/:id/photo',  verifyToken, verifyRole('owner', 'admin'), deletePhoto)
 router.delete('/:id',        verifyToken, verifyRole('owner', 'admin'), deleteListing)

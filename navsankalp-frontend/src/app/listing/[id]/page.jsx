@@ -9,8 +9,18 @@ import LoginModal from "@/components/auth/LoginModal";
 import toast from "react-hot-toast";
 import styles from "./page.module.css";
 import Loader from "@/components/ui/Loader";
+import CalIcon from "@/components/ui/CalIcon";
 
 const COLORS = ["#1B3A6B", "#0F6E56", "#7C3AED", "#C026D3", "#E8763A"];
+
+function getNavigationUrl(lat, lng) {
+  const ua = navigator.userAgent;
+  if (/iPad|iPhone|iPod/.test(ua) && !window.MSStream)
+    return `maps://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`;
+  if (/Android/.test(ua))
+    return `geo:${lat},${lng}?q=${lat},${lng}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+}
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const DAY_LABELS = { sun: "Sun", mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat" };
 
@@ -53,6 +63,7 @@ export default function ListingDetailPage() {
   const [error, setError]             = useState(null);
   const [showBook, setShowBook]       = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
+  const [coordsCopied, setCoordsCopied] = useState(false);
   const [reviewSort, setReviewSort]   = useState("newest");
   const [reportedReviews, setReportedReviews] = useState(new Set());
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -185,7 +196,7 @@ export default function ListingDetailPage() {
 
   const handleShare = async () => {
     const url = window.location.href;
-    const title = listing?.name || "Business on Nav Sankalp";
+    const title = listing?.name || "Business on Navsankalp";
     if (navigator.share) {
       try { await navigator.share({ title, url }); } catch (_) {}
     } else {
@@ -418,7 +429,7 @@ export default function ListingDetailPage() {
                   className={styles.btnBook}
                   onClick={() => gateAction("Login to book an appointment with this business", () => setShowBook(true))}
                 >
-                  📅 Book Appointment
+                  <CalIcon size={13} style={{ marginRight: 5 }} /> Book Appointment
                 </button>
               )}
               <button
@@ -467,6 +478,67 @@ export default function ListingDetailPage() {
                   </div>
                 </div>
               )}
+
+              {listing.location?.coordinates?.length === 2 && (() => {
+                const lat = listing.location.coordinates[1];
+                const lng = listing.location.coordinates[0];
+                return (
+                  <div className={styles.infoRow}>
+                    <div className={styles.infoIcon}>📍</div>
+                    <div style={{ flex: 1 }}>
+                      <div className={styles.infoLabel}>Navigate</div>
+                      {user ? (
+                        <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+                          <a
+                            href={getNavigationUrl(lat, lng)}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{
+                              display: "inline-flex", alignItems: "center", gap: 6,
+                              background: "var(--orange)", color: "#fff",
+                              fontSize: 11, fontWeight: 700, padding: "5px 11px",
+                              borderRadius: 7, textDecoration: "none", border: "none",
+                              boxShadow: "0 1px 4px rgba(232,118,58,.3)"
+                            }}
+                          >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                            Get Directions
+                          </a>
+                          <button
+                            onClick={() => {
+                              const text = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                              navigator.clipboard.writeText(text);
+                              setCoordsCopied(true);
+                              setTimeout(() => setCoordsCopied(false), 2000);
+                            }}
+                            style={{
+                              display: "inline-flex", alignItems: "center", gap: 5,
+                              fontSize: 11, fontWeight: 600, padding: "5px 11px",
+                              borderRadius: 7, border: "1px solid var(--border)",
+                              background: coordsCopied ? "#16a34a" : "#f5f5f5",
+                              color: coordsCopied ? "#fff" : "var(--navy)",
+                              cursor: "pointer", transition: "all .2s"
+                            }}
+                          >
+                            {coordsCopied
+                              ? <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!</>
+                              : <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy Location</>
+                            }
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          className={styles.infoVal}
+                          style={{ color: "var(--muted)", fontStyle: "italic", cursor: "pointer", marginTop: 2 }}
+                          onClick={() => { setLoginReason("Login to get directions to this business"); setShowLoginPrompt(true); }}
+                        >
+                          🔒 Login to get directions
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {listing.hours && (
                 <div className={styles.infoRow}>
@@ -749,7 +821,7 @@ export default function ListingDetailPage() {
                 className={styles.stickyBook}
                 onClick={() => gateAction("Login to book an appointment with this business", () => setShowBook(true))}
               >
-                📅 Book Appointment
+                <CalIcon size={13} style={{ marginRight: 5 }} /> Book Appointment
               </button>
             )}
             <button
@@ -866,7 +938,7 @@ export default function ListingDetailPage() {
               className={`${styles.mobileStickyBtn} ${styles.mobileStickyBook}`}
               onClick={() => gateAction("Login to book an appointment", () => setShowBook(true))}
             >
-              📅 Book
+              <CalIcon size={13} style={{ marginRight: 4 }} /> Book
             </button>
           )}
           <button

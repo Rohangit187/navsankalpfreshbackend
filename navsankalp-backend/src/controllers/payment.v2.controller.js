@@ -631,9 +631,7 @@ async function _convertToListing(pending, payment) {
       bookingEnabled: !!data.bookingEnabled,
       homeVisit: !!data.homeVisit,
       plan: "premium",
-      planExpiresAt: plan?.validityDays
-        ? new Date(Date.now() + plan.validityDays * 24 * 60 * 60 * 1000)
-        : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      planExpiresAt: null,
       planPaymentId: String(payment._id),
       isApproved: false,
       isActive: true,

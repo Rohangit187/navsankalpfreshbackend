@@ -44,7 +44,11 @@ const listingSchema = new mongoose.Schema(
     },
 
     // ── Media ──────────────────────────────────────────────
-    photos: [{ url: String, caption: String }],
+    photos: [{
+      url:     String,
+      caption: { type: String, default: '' },
+      status:  { type: String, enum: ['pending', 'approved', 'rejected'], default: 'approved' },
+    }],
     logo:   String,
 
     // ── Business hours ─────────────────────────────────────
@@ -80,9 +84,12 @@ const listingSchema = new mongoose.Schema(
     planPaymentId: { type: String },
 
     // ── Admin controls ─────────────────────────────────────
-    verified:   { type: Boolean, default: false },
-    featured:   { type: Boolean, default: false },
+    verified:      { type: Boolean, default: false },
+    featured:      { type: Boolean, default: false },
+    featuredUntil: { type: Date },  // null = no expiry
     isApproved: { type: Boolean, default: false },
+    isEdited:   { type: Boolean, default: false }, // true when owner edits an already-approved listing
+    editDiff:   { type: mongoose.Schema.Types.Mixed }, // before/after snapshot of changed fields
     isActive:   { type: Boolean, default: true },
 
     // Soft delete — admin can hide without permanent removal
@@ -127,12 +134,11 @@ listingSchema.index({ name: 'text', description: 'text', tags: 'text', category:
 listingSchema.index({ category: 1, 'address.city': 1, isActive: 1, isApproved: 1, isHidden: 1, isDeleted: 1 })
 listingSchema.index({ owner: 1 })
 listingSchema.index({ featured: -1, rating: -1 })
-listingSchema.index({ slug: 1 })
 listingSchema.index({ isApproved: 1, isActive: 1, isHidden: 1, isDeleted: 1 })
 
 // ── Auto slug ──────────────────────────────────────────────
 listingSchema.pre('save', function (next) {
-  if (this.isNew || this.isModified('name')) {
+  if (this.isNew) {
     this.slug = this.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')

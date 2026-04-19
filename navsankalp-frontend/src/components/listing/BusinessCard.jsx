@@ -8,6 +8,7 @@ import LoginModal from '@/components/auth/LoginModal'
 import styles from './BusinessCard.module.css'
 import { getClosureInfo } from '@/lib/closedDates'
 import { useUserLocation } from '@/context/UserLocationContext'
+import CalIcon from '@/components/ui/CalIcon'
 import { useAuth } from '@/context/AuthContext'
 import api from '@/lib/api'
 
@@ -153,7 +154,7 @@ export default function BusinessCard({ listing }) {
             <div className={styles.nameRow}>
               <span className={styles.name}>{listing.name}</span>
               {listing.isApproved && (
-                <span className={styles.approvedBadge} title="Nav Sankalp Approved Business">
+                <span className={styles.approvedBadge} title="Navsankalp Approved Business">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
                     <path d="M12 2L4 5v6c0 5.25 3.5 10.15 8 11.35C16.5 21.15 20 16.25 20 11V5l-8-3z" fill="currentColor" opacity="0.9"/>
                     <path d="M9 12l2 2 4-4" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -222,7 +223,7 @@ export default function BusinessCard({ listing }) {
               className={styles.btnBook}
               onClick={gateAction('Login to book an appointment with this business', () => setShowBooking(true))}
             >
-              📅 Book
+              <CalIcon size={13} style={{ marginRight: 4 }} /> Book
             </button>
           )}
           <button

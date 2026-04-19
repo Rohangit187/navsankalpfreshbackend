@@ -325,7 +325,7 @@ export default function Navbar() {
         <Link href="/" className={styles.logo}>
           <Image
             src="/logo.jpeg"
-            alt="Nav Sankalp"
+            alt="Navsankalp"
             width={130}
             height={44}
             className={styles.logoImg}
@@ -579,7 +579,7 @@ export default function Navbar() {
 
       {showLoginModal && (
         <LoginModal
-          title="Login to Nav Sankalp"
+          title="Login to Navsankalp"
           onClose={() => setShowLoginModal(false)}
           onSuccess={() => {
             setShowLoginModal(false);

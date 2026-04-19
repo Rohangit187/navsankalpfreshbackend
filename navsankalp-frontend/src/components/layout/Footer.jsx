@@ -22,7 +22,7 @@ const COMPANY = [
   { label: "About Us", href: "/about-us" },
   { label: "Privacy Policy", href: "/privacy-policy" },
   { label: "Terms & Conditions", href: "/terms-and-conditions" },
-  { label: "Help & Support", href: "/help" },
+  // { label: "Help & Support", href: "/help" },
 ];
 
 const SOCIAL = [
@@ -81,7 +81,7 @@ export default function Footer() {
             <div className={styles.logoRow}>
               <Image
                 src="/logo.jpeg"
-                alt="Nav Sankalp"
+                alt="Navsankalp"
                 width={150}
                 height={50}
                 className={styles.logoImg}
@@ -141,9 +141,7 @@ export default function Footer() {
         </div>
 
         <div className={styles.bottom}>
-          <span>
-            © {year} Nav Sankalp by RVK Software. All rights reserved.
-          </span>
+          <span>© {year} Navsankalp by RVK Software. All rights reserved.</span>
           <div className={styles.bottomSocial}>
             {SOCIAL.map((s) => (
               <a

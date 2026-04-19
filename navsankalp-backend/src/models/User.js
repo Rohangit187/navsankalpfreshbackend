@@ -33,8 +33,7 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 )
 
-userSchema.index({ firebaseUid: 1 })
-// phone and email already indexed via unique:true sparse:true on the field — no separate index needed
+// firebaseUid, phone, email already indexed via unique:true on the field — no separate index needed
 userSchema.index({ role: 1 })
 userSchema.index({ isDeleted: 1 })
 

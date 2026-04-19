@@ -35,7 +35,6 @@ const paymentSchema = new mongoose.Schema(
 )
 
 paymentSchema.index({ user: 1, createdAt: -1 })
-paymentSchema.index({ merchantTransactionId: 1 })
 paymentSchema.index({ status: 1 })
 
 module.exports = mongoose.model('Payment', paymentSchema)

@@ -258,9 +258,14 @@ const getListing = async (req, res) => {
     if (!listing) return res.status(404).json({ error: 'Listing not found' })
 
     await Listing.findByIdAndUpdate(req.params.id, { $inc: { viewCount: 1 } })
-    try { await redisClient.setEx(cacheKey, 600, JSON.stringify(listing)) } catch (_) {}
 
-    res.json(listing)
+    // Strip pending/rejected photos before serving publicly
+    const data = listing.toObject()
+    data.photos = (data.photos || []).filter(p => !p.status || p.status === 'approved')
+
+    try { await redisClient.setEx(cacheKey, 600, JSON.stringify(data)) } catch (_) {}
+
+    res.json(data)
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -395,8 +400,16 @@ const createListing = async (req, res) => {
     const listing = await Listing.create(data)
 
     // Auto-upgrade searcher to owner on first listing
+    const User = require('../models/User')
     if (req.user.role === 'searcher') {
-      await require('../models/User').findByIdAndUpdate(req.user._id, { role: 'owner' })
+      await User.findByIdAndUpdate(req.user._id, { role: 'owner' })
+    }
+
+    // Email owner: listing received, review within 2 working days
+    const { mail } = require('../config/email')
+    const owner = await User.findById(req.user._id).select('name email').lean()
+    if (owner?.email) {
+      mail.listingSubmitted({ to: owner.email, ownerName: owner.name, listingName: listing.name }).catch(() => {})
     }
 
     invalidateFuzzyCache().catch(() => {})
@@ -417,13 +430,29 @@ const updateListing = async (req, res) => {
     const listing = await Listing.findOne(query)
     if (!listing) return res.status(404).json({ error: 'Listing not found or not yours' })
 
+    // Photo-only upload = FormData with only files, no body fields (from dashboard photo manager)
+    const isPhotoOnly = req.files?.length && Object.keys(req.body).length === 0
+
     if (req.files?.length) {
+      const photoStatus = isPhotoOnly && listing.isApproved ? 'pending' : 'approved'
       const newPhotos = await Promise.all(
-        req.files.map(async (f) => ({ url: await uploadToStorage(f, 'listings'), caption: '' }))
+        req.files.map(async (f) => ({
+          url: await uploadToStorage(f, 'listings'),
+          caption: '',
+          status: photoStatus,
+        }))
       )
+      if (isPhotoOnly) {
+        // Only add new photos, don't touch rest of listing
+        listing.photos.push(...newPhotos)
+        await listing.save()
+        await invalidateListingCache(req.params.id)
+        return res.json({ listing })
+      }
       req.body.photos = [...(listing.photos || []), ...newPhotos]
     }
 
+    // Full edit flow
     if (typeof req.body.location      === 'string') req.body.location      = JSON.parse(req.body.location)
     if (typeof req.body.address       === 'string') req.body.address       = JSON.parse(req.body.address)
     if (typeof req.body.hours         === 'string') req.body.hours         = JSON.parse(req.body.hours)
@@ -434,13 +463,38 @@ const updateListing = async (req, res) => {
       req.body.subcategory = req.body.subcategories[0]
     }
 
+    // Owner editing an approved listing → send back to pending + capture diff
+    if (!isAdmin && listing.isApproved) {
+      const diff = {}
+      const textFields = ['name', 'category', 'subcategory', 'phone', 'altPhone', 'email', 'website', 'whatsapp', 'description']
+      textFields.forEach(f => {
+        const newVal = req.body[f]
+        if (newVal !== undefined && String(newVal) !== String(listing[f] || '')) {
+          diff[f] = { before: listing[f] || '', after: newVal }
+        }
+      })
+      if (req.body.address) {
+        const a = listing.address || {}
+        const b = req.body.address
+        if (JSON.stringify(a) !== JSON.stringify(b))
+          diff.address = { before: a, after: b }
+      }
+      if (req.body.tags) {
+        const before = (listing.tags || []).join(', ')
+        const after  = (Array.isArray(req.body.tags) ? req.body.tags : [req.body.tags]).join(', ')
+        if (before !== after) diff.tags = { before, after }
+      }
+      req.body.isApproved = false
+      req.body.isEdited   = true
+      req.body.verified   = false
+      req.body.editDiff   = Object.keys(diff).length ? diff : null
+    }
+
     Object.assign(listing, req.body)
     await listing.save()
     await invalidateListingCache(req.params.id)
     invalidateSearchCache().catch(() => {})
-    if (req.body.isApproved !== undefined || req.body.isActive !== undefined) {
-      invalidateFuzzyCache().catch(() => {})
-    }
+    invalidateFuzzyCache().catch(() => {})
 
     res.json({ listing })
   } catch (err) {
@@ -675,10 +729,56 @@ const suggestListings = async (req, res) => {
   }
 }
 
+// PUT /api/listings/:id/withdraw-edit
+// Owner withdraws their pending re-edit — restores the approved version using editDiff.before
+const withdrawEdit = async (req, res) => {
+  try {
+    const listing = await Listing.findOne({ _id: req.params.id, owner: req.user._id, isDeleted: false })
+    if (!listing) return res.status(404).json({ error: 'Listing not found' })
+    if (!listing.isEdited) return res.status(400).json({ error: 'No pending edit to withdraw' })
+
+    // Restore each field to its before-value from the diff
+    if (listing.editDiff) {
+      for (const [field, { before }] of Object.entries(listing.editDiff)) {
+        listing[field] = before
+      }
+    }
+    listing.isApproved      = true
+    listing.isEdited        = false
+    listing.editDiff        = null
+    listing.rejectionReason = null
+    listing.verified        = true
+    await listing.save()
+    await invalidateListingCache(listing._id)
+
+    res.json({ listing, message: 'Changes withdrawn — your listing is live again' })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+}
+
+// PUT /api/listings/:id/resubmit
+// Owner clears rejection reason and re-submits for admin review
+const resubmitListing = async (req, res) => {
+  try {
+    const listing = await Listing.findOne({ _id: req.params.id, owner: req.user._id })
+    if (!listing) return res.status(404).json({ error: 'Listing not found' })
+    if (listing.isApproved) return res.status(400).json({ error: 'Listing is already approved' })
+
+    listing.rejectionReason = null
+    await listing.save()
+
+    res.json({ listing, message: 'Resubmitted for admin review' })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+}
+
 module.exports = {
   searchListings, suggestListings, getNearby, getCategories,
   getListing, getListingBySlug, trackEvent,
   getMyListings, getMyListingById, getListingStats,
   createListing, updateListing, setCoverPhoto, deletePhoto, deleteListing,
   saveListing, getSavedListings,
+  withdrawEdit, resubmitListing,
 }

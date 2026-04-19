@@ -499,8 +499,8 @@
 
 .closureBtn {
   background: white;
-  border: 1.5px solid #6366f1;
-  color: #6366f1;
+  border: 1.5px solid #7c3aed;
+  color: #7c3aed;
   font-size: 10px;
   font-weight: 700;
   padding: 7px 10px;
@@ -628,6 +628,36 @@
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* Hover tooltip for listing action buttons */
+.listingBtns button {
+  position: relative;
+}
+.listingBtns button[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1B3A6B;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 5px 9px;
+  border-radius: 7px;
+  white-space: normal;
+  max-width: 180px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+  z-index: 200;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+}
+.listingBtns button[data-tooltip]:hover::after {
+  opacity: 1;
 }
 
 .waBtn {

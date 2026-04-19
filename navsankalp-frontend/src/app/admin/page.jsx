@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
 import styles from "./page.module.css";
 import Loader from "@/components/ui/Loader";
+
+const LocationPicker = dynamic(() => import("@/components/map/LocationPicker"), { ssr: false });
 const ADMIN_PATH = "/admin";
 
 const TABS = [
@@ -23,7 +26,7 @@ const TABS = [
 ];
 
 const ROLES  = ["all", "searcher", "owner", "admin"];
-const STATUS = ["all", "pending", "approved", "hidden", "deleted"];
+const STATUS = ["all", "pending", "approved", "pending_photos", "hidden", "deleted"];
 const SORT_L = ["newest", "oldest", "rating", "name"];
 
 function StatCard({ icon, label, value, sub, color }) {
@@ -71,6 +74,20 @@ export default function AdminPage() {
   const [approvalModal, setApprovalModal] = useState(null);
   const [rejectReason, setRejectReason]   = useState("");
 
+  // ── Free listing creation ──────────────────────────────
+  const [freeListingModal, setFreeListingModal] = useState(false);
+  const [freeListingForm, setFreeListingForm]   = useState({
+    ownerPhone: "", ownerEmail: "",
+    name: "", category: "", subcategories: [],
+    phone: "", altPhone: "", email: "", website: "", whatsapp: "",
+    description: "", tags: "",
+    address: { line1: "", line2: "", city: "", state: "", pincode: "" },
+  });
+  const [freeListingPhotos, setFreeListingPhotos]   = useState([]);
+  const [freeListingLoading, setFreeListingLoading] = useState(false);
+  const [freeListingCats, setFreeListingCats]       = useState([]);
+  const [freePinCoords, setFreePinCoords]           = useState(null);
+
   // Offers management state
   const [adminOffers, setAdminOffers]     = useState([]);
   const [offersLoading, setOffersLoading] = useState(false);
@@ -89,9 +106,13 @@ export default function AdminPage() {
   const [editSubKey, setEditSubKey]       = useState(null); // {slug, name}
   const [editSubVal, setEditSubVal]       = useState("");
 
+  // ── Featured listing time-limit ────────────────────────
+  const [featureModal, setFeatureModal] = useState(null); // { id, name, featured, featuredUntil }
+  const [featuredUntilInput, setFeaturedUntilInput] = useState("");
+
   // ── Plans ──────────────────────────────────────────────
   const [plans, setPlans]             = useState([]);
-  const [planForm, setPlanForm]       = useState({ name:"", tagline:"", originalPrice:"", discountedPrice:"", validityDays:365, features:"", badge:"", badgeColor:"#ff6b00", order:0 });
+  const [planForm, setPlanForm]       = useState({ name:"", tagline:"", originalPrice:"", discountedPrice:"", features:"", badge:"", badgeColor:"#ff6b00", order:0 });
   const [editingPlan, setEditingPlan] = useState(null);
   const [planLoading, setPlanLoading] = useState(false);
 
@@ -138,9 +159,9 @@ export default function AdminPage() {
 
   // ── Overview ────────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (tab !== "overview" || !isAdmin) return;
+    if (authLoading || tab !== "overview" || !isAdmin) return;
     api.get("/admin/analytics").then(setAnalytics).catch(() => {});
-  }, [tab, isAdmin]);
+  }, [authLoading, tab, isAdmin]);
 
   // ── Support Tickets ─────────────────────────────────────────────────────────
   const fetchTickets = async (page = 1) => {
@@ -201,10 +222,11 @@ export default function AdminPage() {
       const params = { page, limit: 15, sort: listSort };
       if (listSearch) params.name = listSearch;
       if (listCity)   params.city = listCity;
-      if (listStatus === "pending")  { params.approved = "false"; params.deleted = "false"; }
-      if (listStatus === "approved") { params.approved = "true";  params.deleted = "false"; }
-      if (listStatus === "hidden")   { params.hidden   = "true";  params.deleted = "false"; }
-      if (listStatus === "deleted")  { params.deleted  = "true"; }
+      if (listStatus === "pending")        { params.approved = "false";  params.deleted = "false"; }
+      if (listStatus === "approved")       { params.approved = "true";   params.deleted = "false"; }
+      if (listStatus === "pending_photos") { params.pendingPhotos = "true"; params.deleted = "false"; }
+      if (listStatus === "hidden")         { params.hidden   = "true";   params.deleted = "false"; }
+      if (listStatus === "deleted")        { params.deleted  = "true"; }
       const data = await api.get("/admin/listings", { params });
       setListings(data.listings || []);
       setListTotal(data.total || 0);
@@ -407,9 +429,29 @@ export default function AdminPage() {
     } catch (err) { toast.error(err.message); }
   };
 
-  const featureListing = async (id, featured) => {
+  const openFeatureModal = (l) => {
+    setFeaturedUntilInput(l.featuredUntil ? l.featuredUntil.slice(0, 10) : "");
+    setFeatureModal({ id: l._id, name: l.name, featured: l.featured, featuredUntil: l.featuredUntil });
+  };
+
+  const confirmFeature = async () => {
+    if (!featureModal) return;
+    const featured = !featureModal.featured;
     try {
-      await api.put(`/admin/listings/${id}/feature`, { featured });
+      const body = { featured };
+      if (featured && featuredUntilInput) body.featuredUntil = featuredUntilInput;
+      await api.put(`/admin/listings/${featureModal.id}/feature`, body);
+      toast.success(featured ? "⭐ Featured!" : "Feature removed");
+      setFeatureModal(null);
+      fetchListings(listPage);
+    } catch (err) { toast.error(err.message); }
+  };
+
+  const featureListing = async (id, featured, featuredUntil) => {
+    try {
+      const body = { featured };
+      if (featured && featuredUntil) body.featuredUntil = featuredUntil;
+      await api.put(`/admin/listings/${id}/feature`, body);
       toast.success(featured ? "⭐ Featured!" : "Feature removed");
       fetchListings(listPage);
     } catch (err) { toast.error(err.message); }
@@ -438,6 +480,50 @@ export default function AdminPage() {
       const data = await api.get(`/admin/listings/${id}`);
       setBizModal(data.listing || data);
     } catch { toast.error("Could not load listing"); setBizModal(null); }
+  };
+
+  const handlePhotoStatus = async (listingId, photoUrl, status) => {
+    try {
+      const res = await api.put(`/admin/listings/${listingId}/photos`, { photoUrl, status });
+      setBizModal(prev => prev && prev._id === listingId ? { ...prev, photos: res.photos } : prev);
+      toast.success(status === 'approved' ? '✅ Photo approved' : '❌ Photo rejected');
+    } catch (err) { toast.error(err.message); }
+  };
+
+  const openFreeListingModal = () => {
+    if (!freeListingCats.length) {
+      api.get('/categories/settings').then(d => setFreeListingCats((d.categories || []).map(c => ({ slug: c.slug, label: c.label, subs: [...(c.subcategories || []), 'Other'] })))).catch(() => {});
+    }
+    setFreeListingModal(true);
+  };
+
+  const handleCreateFreeListing = async (e) => {
+    e.preventDefault();
+    const { ownerPhone, ownerEmail, name, category, phone, address } = freeListingForm;
+    if (!name || !category || !phone || (!ownerPhone && !ownerEmail)) {
+      toast.error("Name, category, business phone and owner phone/email are required"); return;
+    }
+    if (!address.line1.trim()) { toast.error("Address Line 1 is required"); return; }
+    if (!address.city.trim())  { toast.error("City is required"); return; }
+    if (freeListingPhotos.length < 2) { toast.error("Please upload at least 2 photos"); return; }
+    setFreeListingLoading(true);
+    try {
+      const fd = new FormData();
+      Object.entries(freeListingForm).forEach(([k, v]) => {
+        if (k === 'address' || k === 'subcategories') fd.append(k, JSON.stringify(v));
+        else fd.append(k, v);
+      });
+      if (freePinCoords) fd.append("location", JSON.stringify(freePinCoords));
+      freeListingPhotos.forEach(f => fd.append("photos", f));
+      const res = await api.post("/admin/listings/create-free", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      toast.success(`✅ Listing created for ${res.ownerName || "owner"}!`);
+      setFreeListingModal(false);
+      setFreeListingPhotos([]);
+      setFreePinCoords(null);
+      setFreeListingForm({ ownerPhone: "", ownerEmail: "", name: "", category: "", subcategories: [], phone: "", altPhone: "", email: "", website: "", whatsapp: "", description: "", tags: "", address: { line1: "", line2: "", city: "", state: "", pincode: "" } });
+      fetchListings(1);
+    } catch (err) { toast.error(err.message || "Failed to create listing"); }
+    finally { setFreeListingLoading(false); }
   };
 
   // ── User actions ────────────────────────────────────────────────────────────
@@ -500,7 +586,7 @@ export default function AdminPage() {
       if (editingPlan) { await api.put(`/plans/${editingPlan}`, body); toast.success("Plan updated"); }
       else             { await api.post('/plans', body); toast.success("Plan created"); }
       setEditingPlan(null);
-      setPlanForm({ name:"", tagline:"", originalPrice:"", discountedPrice:"", validityDays:365, features:"", badge:"", badgeColor:"#ff6b00", order:0 });
+      setPlanForm({ name:"", tagline:"", originalPrice:"", discountedPrice:"", features:"", badge:"", badgeColor:"#ff6b00", order:0 });
       fetchPlans();
     } catch (err) { toast.error(err.message); }
     finally { setPlanLoading(false); }
@@ -514,7 +600,8 @@ export default function AdminPage() {
 
   const startEditPlan = (plan) => {
     setEditingPlan(plan._id);
-    setPlanForm({ ...plan, features: (plan.features || []).join('\n') });
+    const { validityDays: _, ...rest } = plan;
+    setPlanForm({ ...rest, features: (plan.features || []).join('\n') });
   };
 
   // ── Coupons handlers ────────────────────────────────────
@@ -597,7 +684,7 @@ export default function AdminPage() {
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>🛡 Admin Panel</h1>
-          <p className={styles.sub}>Full control · Nav Sankalp platform</p>
+          <p className={styles.sub}>Full control · Navsankalp platform</p>
         </div>
         <div className={styles.adminBadge}>👑 {user.name}</div>
       </div>
@@ -613,11 +700,47 @@ export default function AdminPage() {
       {/* ── OVERVIEW ── */}
       {tab === "overview" && (
         <div>
+          {/* Action-needed alerts */}
+          {analytics && (analytics.pendingListings > 0 || analytics.pendingPhotoListings > 0 || analytics.reEditedListings > 0 || analytics.reportedReviews > 0) && (
+            <div style={{ display:"flex", flexWrap:"wrap", gap:10, marginBottom:16 }}>
+              {analytics.pendingListings > 0 && (
+                <button onClick={() => { setTab("listings"); setTimeout(() => setListStatus("pending"), 100); }}
+                  style={{ display:"flex", alignItems:"center", gap:8, background:"#fff7ed", border:"2px solid #f59e0b", borderRadius:10, padding:"10px 16px", cursor:"pointer", fontWeight:700, fontSize:13, color:"#92400e" }}>
+                  <span style={{ background:"#f59e0b", color:"#fff", borderRadius:"50%", width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13 }}>{analytics.pendingListings}</span>
+                  ⏳ Listings need approval
+                </button>
+              )}
+              {analytics.pendingPhotoListings > 0 && (
+                <button onClick={() => { setTab("listings"); setTimeout(() => setListStatus("pending_photos"), 100); }}
+                  style={{ display:"flex", alignItems:"center", gap:8, background:"#fff7ed", border:"2px solid #f59e0b", borderRadius:10, padding:"10px 16px", cursor:"pointer", fontWeight:700, fontSize:13, color:"#92400e" }}>
+                  <span style={{ background:"#f59e0b", color:"#fff", borderRadius:"50%", width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13 }}>{analytics.pendingPhotoListings}</span>
+                  📷 Listings have pending photos
+                </button>
+              )}
+              {analytics.reEditedListings > 0 && (
+                <button onClick={() => { setTab("listings"); setTimeout(() => setListStatus("pending"), 100); }}
+                  style={{ display:"flex", alignItems:"center", gap:8, background:"#fef3c7", border:"2px solid #d97706", borderRadius:10, padding:"10px 16px", cursor:"pointer", fontWeight:700, fontSize:13, color:"#92400e" }}>
+                  <span style={{ background:"#d97706", color:"#fff", borderRadius:"50%", width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13 }}>{analytics.reEditedListings}</span>
+                  ✏️ Re-edited listings pending
+                </button>
+              )}
+              {analytics.reportedReviews > 0 && (
+                <button onClick={() => { setTab("reviews"); setTimeout(() => setRevFilter("reported"), 100); }}
+                  style={{ display:"flex", alignItems:"center", gap:8, background:"#fff1f2", border:"2px solid #f43f5e", borderRadius:10, padding:"10px 16px", cursor:"pointer", fontWeight:700, fontSize:13, color:"#9f1239" }}>
+                  <span style={{ background:"#f43f5e", color:"#fff", borderRadius:"50%", width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:13 }}>{analytics.reportedReviews}</span>
+                  🚨 Reviews reported
+                </button>
+              )}
+            </div>
+          )}
+
           <div className={styles.statsGrid}>
             <StatCard icon="👥" label="Total Users"      value={analytics?.totalUsers}     sub={`+${analytics?.newUsersThisWeek ?? 0} this week`} color="#1B3A6B" />
             <StatCard icon="✅" label="Active Users"     value={analytics?.activeUsers}     color="#16a34a" />
             <StatCard icon="🏪" label="Total Listings"   value={analytics?.totalListings}   sub={`+${analytics?.newListingsThisWeek ?? 0} this week`} color="#E8763A" />
             <StatCard icon="⏳" label="Pending Approval" value={analytics?.pendingListings} color="#f59e0b" />
+            <StatCard icon="📷" label="Pending Photos"   value={analytics?.pendingPhotoListings} color="#f59e0b" />
+            <StatCard icon="✏️" label="Re-edited"        value={analytics?.reEditedListings}     color="#d97706" />
             <StatCard icon="🙈" label="Hidden Listings"  value={analytics?.hiddenListings}  color="#6b7280" />
             <StatCard icon="⭐" label="Total Reviews"    value={analytics?.totalReviews}    sub={analytics?.reportedReviews ? `${analytics.reportedReviews} reported` : ""} color="#7C3AED" />
             <StatCard icon="📩" label="Total Leads"      value={analytics?.totalLeads}      color="#0284C7" />
@@ -628,6 +751,9 @@ export default function AdminPage() {
             <div className={styles.qaRow}>
               <button className={styles.qaBtn} onClick={() => { setTab("listings"); setTimeout(() => setListStatus("pending"), 100); }}>
                 ⏳ Pending ({analytics?.pendingListings ?? 0})
+              </button>
+              <button className={styles.qaBtn} onClick={() => { setTab("listings"); setTimeout(() => setListStatus("pending_photos"), 100); }}>
+                📷 Pending Photos ({analytics?.pendingPhotoListings ?? 0})
               </button>
               <button className={styles.qaBtn} onClick={() => { setTab("reviews"); setTimeout(() => setRevFilter("reported"), 100); }}>
                 🚨 Reported Reviews ({analytics?.reportedReviews ?? 0})
@@ -647,7 +773,7 @@ export default function AdminPage() {
             <input className={styles.search} placeholder="🔍 Search by name…" value={listSearch} onChange={e => setListSearch(e.target.value)} />
             <input className={styles.search} placeholder="🏙 City…" value={listCity} onChange={e => setListCity(e.target.value)} style={{ maxWidth: 140 }} />
             <select className={styles.sel} value={listStatus} onChange={e => setListStatus(e.target.value)}>
-              {STATUS.map(s => <option key={s} value={s}>{s === "all" ? "All Status" : s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+              {STATUS.map(s => <option key={s} value={s}>{{ all:"All Status", pending:"Pending", approved:"Approved", pending_photos:"📷 Pending Photos", hidden:"Hidden", deleted:"Deleted" }[s]}</option>)}
             </select>
             <select className={styles.sel} value={listSort} onChange={e => setListSort(e.target.value)}>
               {SORT_L.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
@@ -656,6 +782,9 @@ export default function AdminPage() {
           <div className={styles.tableHdr}>
             <span>{listTotal} listings</span>
             {listLoading && <Loader inline size="sm" />}
+            <button onClick={openFreeListingModal} style={{ marginLeft: "auto", background: "#16a34a", color: "#fff", border: "none", borderRadius: 8, padding: "6px 14px", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
+              + Create Free Listing
+            </button>
           </div>
           <div className={styles.table}>
             <div className={styles.thead}>
@@ -675,9 +804,11 @@ export default function AdminPage() {
                 <div className={styles.tcell}>
                   <div className={styles.statusFlags}>
                     {l.isApproved ? <span className={styles.badgeGreen}>✓ Approved</span> : <span className={styles.badgeOrange}>⏳ Pending</span>}
+                    {l.isEdited  && <span className={styles.badgeOrange}>✏️ Re-edit</span>}
                     {l.isHidden  && <span className={styles.badgeGray}>🙈 Hidden</span>}
                     {l.isDeleted && <span className={styles.badgeRed}>🗑 Deleted</span>}
-                    {l.featured  && <span className={styles.badgePurple}>⭐ Featured</span>}
+                    {l.featured  && <span className={styles.badgePurple}>⭐ Featured{l.featuredUntil ? ` until ${new Date(l.featuredUntil).toLocaleDateString("en-IN")}` : ""}</span>}
+                    {l.photos?.some(p => p.status === 'pending') && <span className={styles.badgeOrange}>📷 Photos pending</span>}
                   </div>
                 </div>
                 <div className={styles.tcell}>{l.rating ? `★ ${l.rating.toFixed(1)} (${l.reviewCount})` : "—"}</div>
@@ -686,7 +817,7 @@ export default function AdminPage() {
                   <button className={styles.actBtn} onClick={() => window.open(`/listing/${l._id}`, "_blank")} title="Public page">🔗</button>
                   {!l.isApproved && !l.isDeleted && <button className={`${styles.actBtn} ${styles.green}`} onClick={() => setApprovalModal(l)} title="Approve">✅</button>}
                   {l.isApproved  && !l.isDeleted && <button className={`${styles.actBtn} ${styles.red}`}   onClick={() => setApprovalModal({ ...l, _reject: true })} title="Reject">❌</button>}
-                  <button className={styles.actBtn} onClick={() => featureListing(l._id, !l.featured)} title={l.featured ? "Unfeature" : "Feature"}>{l.featured ? "★" : "☆"}</button>
+                  <button className={styles.actBtn} onClick={() => openFeatureModal(l)} title={l.featured ? "Unfeature" : "Feature"}>{l.featured ? "★" : "☆"}</button>
                   <button className={styles.actBtn} onClick={() => hideListing(l._id, !l.isHidden)} title={l.isHidden ? "Unhide" : "Hide"}>{l.isHidden ? "👁" : "🙈"}</button>
                   {!l.isDeleted && <button className={`${styles.actBtn} ${styles.red}`} onClick={() => deleteListing(l._id)} title="Delete">🗑</button>}
                 </div>
@@ -701,6 +832,167 @@ export default function AdminPage() {
                 .map(p => <button key={p} className={`${styles.pageBtn} ${p === listPage ? styles.pageBtnActive : ""}`} onClick={() => fetchListings(p)}>{p}</button>)}
             </div>
           )}
+
+          {/* Free Listing Creation Modal */}
+          {freeListingModal && (() => {
+            const flf = freeListingForm;
+            const setFlf = setFreeListingForm;
+            const updFlf = (k, v) => setFlf(p => ({ ...p, [k]: v }));
+            const updAddr = (k, v) => setFlf(p => ({ ...p, address: { ...p.address, [k]: v } }));
+            const selCat = freeListingCats.find(c => c.slug === flf.category);
+            const inp = { width:"100%", padding:"8px 10px", borderRadius:8, border:"1px solid #ddd", fontSize:13, boxSizing:"border-box" };
+            const lbl = { fontSize:12, fontWeight:600, display:"block", marginBottom:4, color:"#374151" };
+            const fg  = { marginBottom:12 };
+            return (
+              <div style={{ position:"fixed", inset:0, background:"rgba(0,0,0,.6)", zIndex:2000, display:"flex", alignItems:"center", justifyContent:"center", padding:16 }} onClick={() => setFreeListingModal(false)}>
+                <div style={{ background:"#fff", borderRadius:16, width:"100%", maxWidth:640, maxHeight:"92vh", overflowY:"auto", display:"flex", flexDirection:"column" }} onClick={e => e.stopPropagation()}>
+                  {/* Header */}
+                  <div style={{ padding:"20px 24px 14px", borderBottom:"1px solid #f0f0f0", position:"sticky", top:0, background:"#fff", zIndex:1 }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                      <div>
+                        <h3 style={{ margin:0, fontSize:16, fontWeight:800 }}>+ Create Free Listing</h3>
+                        <p style={{ margin:"2px 0 0", fontSize:11, color:"#6b7280" }}>Instantly approved · Free plan · No payment required</p>
+                      </div>
+                      <button onClick={() => setFreeListingModal(false)} style={{ background:"none", border:"none", fontSize:18, cursor:"pointer", color:"#6b7280" }}>✕</button>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleCreateFreeListing} style={{ padding:"20px 24px 24px", display:"flex", flexDirection:"column", gap:0 }}>
+
+                    {/* Owner lookup */}
+                    <div style={{ background:"#f0fdf4", border:"1px solid #bbf7d0", borderRadius:10, padding:"12px 14px", marginBottom:18 }}>
+                      <div style={{ fontSize:11, fontWeight:700, color:"#15803d", marginBottom:10 }}>🔍 Owner Account Lookup</div>
+                      <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 }}>
+                        <div><label style={lbl}>Owner Phone *</label>
+                          <input style={inp} placeholder="10-digit" value={flf.ownerPhone} onChange={e => updFlf("ownerPhone", e.target.value.replace(/\D/g,"").slice(0,10))} />
+                        </div>
+                        <div><label style={lbl}>Owner Email (fallback)</label>
+                          <input style={inp} type="email" placeholder="owner@email.com" value={flf.ownerEmail} onChange={e => updFlf("ownerEmail", e.target.value)} />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Business Info */}
+                    <div style={{ fontSize:11, fontWeight:700, color:"#374151", textTransform:"uppercase", letterSpacing:1, marginBottom:10 }}>🏪 Business Info</div>
+                    <div style={fg}><label style={lbl}>Business Name *</label>
+                      <input style={inp} placeholder="e.g. Sharma Dental Clinic" value={flf.name} onChange={e => updFlf("name", e.target.value)} />
+                    </div>
+                    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:12 }}>
+                      <div><label style={lbl}>Category *</label>
+                        <select style={inp} value={flf.category} onChange={e => { updFlf("category", e.target.value); updFlf("subcategories", []); }}>
+                          <option value="">Select category</option>
+                          {freeListingCats.map(c => <option key={c.slug} value={c.slug}>{c.label}</option>)}
+                        </select>
+                      </div>
+                      <div><label style={lbl}>Subcategory</label>
+                        <select style={inp} value="" onChange={e => { const v = e.target.value; if (v && flf.subcategories.length < 5 && !flf.subcategories.includes(v)) updFlf("subcategories", [...flf.subcategories, v]); }}>
+                          <option value="">{flf.subcategories.length ? `Add more (${5-flf.subcategories.length} left)` : "Select subcategory"}</option>
+                          {selCat?.subs.filter(s => !flf.subcategories.includes(s)).map(s => <option key={s}>{s}</option>)}
+                        </select>
+                        {flf.subcategories.length > 0 && (
+                          <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginTop:6 }}>
+                            {flf.subcategories.map(s => (
+                              <span key={s} style={{ background:"#e8763a", color:"#fff", fontSize:10, fontWeight:700, padding:"2px 8px", borderRadius:12, display:"flex", alignItems:"center", gap:4 }}>
+                                {s} <button type="button" onClick={() => updFlf("subcategories", flf.subcategories.filter(x => x !== s))} style={{ background:"none", border:"none", color:"#fff", cursor:"pointer", fontSize:11, padding:0, lineHeight:1 }}>×</button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div style={fg}><label style={lbl}>Description</label>
+                      <textarea style={{ ...inp, resize:"vertical" }} rows={3} placeholder="Services offered, specialties, experience…" value={flf.description} onChange={e => updFlf("description", e.target.value)} />
+                    </div>
+                    <div style={fg}><label style={lbl}>Tags / Services <span style={{ fontWeight:400, color:"#9ca3af" }}>(comma separated)</span></label>
+                      <input style={inp} placeholder="e.g. AC Repair, Emergency Service" value={flf.tags} onChange={e => updFlf("tags", e.target.value)} />
+                    </div>
+
+                    {/* Contact */}
+                    <div style={{ fontSize:11, fontWeight:700, color:"#374151", textTransform:"uppercase", letterSpacing:1, marginBottom:10, marginTop:6 }}>📞 Contact Details</div>
+                    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:12 }}>
+                      <div><label style={lbl}>Business Phone *</label>
+                        <input style={inp} placeholder="10-digit" value={flf.phone} onChange={e => updFlf("phone", e.target.value.replace(/\D/g,"").slice(0,10))} />
+                      </div>
+                      <div><label style={lbl}>WhatsApp</label>
+                        <input style={inp} placeholder="If different from phone" value={flf.whatsapp} onChange={e => updFlf("whatsapp", e.target.value.replace(/\D/g,"").slice(0,10))} />
+                      </div>
+                      <div><label style={lbl}>Alt Phone</label>
+                        <input style={inp} placeholder="Alternate number" value={flf.altPhone} onChange={e => updFlf("altPhone", e.target.value.replace(/\D/g,"").slice(0,10))} />
+                      </div>
+                      <div><label style={lbl}>Email</label>
+                        <input style={inp} type="email" placeholder="business@email.com" value={flf.email} onChange={e => updFlf("email", e.target.value)} />
+                      </div>
+                      <div style={{ gridColumn:"1/-1" }}><label style={lbl}>Website</label>
+                        <input style={inp} placeholder="www.yourbusiness.com" value={flf.website} onChange={e => updFlf("website", e.target.value)} />
+                      </div>
+                    </div>
+
+                    {/* Address */}
+                    <div style={{ fontSize:11, fontWeight:700, color:"#374151", textTransform:"uppercase", letterSpacing:1, marginBottom:10 }}>📍 Address</div>
+                    <div style={fg}><label style={lbl}>Address Line 1 *</label>
+                      <input style={inp} placeholder="Shop no, building, street" value={flf.address.line1} onChange={e => updAddr("line1", e.target.value)} />
+                    </div>
+                    <div style={fg}><label style={lbl}>Address Line 2</label>
+                      <input style={inp} placeholder="Area, landmark" value={flf.address.line2} onChange={e => updAddr("line2", e.target.value)} />
+                    </div>
+                    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:10, marginBottom:12 }}>
+                      <div><label style={lbl}>City *</label>
+                        <input style={inp} placeholder="e.g. Jaipur" value={flf.address.city} onChange={e => updAddr("city", e.target.value)} />
+                      </div>
+                      <div><label style={lbl}>State</label>
+                        <input style={inp} placeholder="e.g. Rajasthan" value={flf.address.state} onChange={e => updAddr("state", e.target.value)} />
+                      </div>
+                      <div><label style={lbl}>Pincode</label>
+                        <input style={inp} placeholder="302001" value={flf.address.pincode} onChange={e => updAddr("pincode", e.target.value.replace(/\D/g,"").slice(0,6))} />
+                      </div>
+                    </div>
+
+                    {/* Map pin */}
+                    <div style={{ fontSize:11, fontWeight:700, color:"#374151", textTransform:"uppercase", letterSpacing:1, marginBottom:10 }}>🗺 Pin Location on Map <span style={{ fontWeight:400, color:"#9ca3af", textTransform:"none", letterSpacing:0 }}>(improves search ranking)</span></div>
+                    <div style={{ marginBottom:18 }}>
+                      <LocationPicker value={freePinCoords} onChange={setFreePinCoords} />
+                      {freePinCoords && <p style={{ fontSize:11, color:"#16a34a", margin:"6px 0 0" }}>📍 Pin set: {freePinCoords[1].toFixed(5)}, {freePinCoords[0].toFixed(5)}</p>}
+                    </div>
+
+                    {/* Photos */}
+                    <div style={{ fontSize:11, fontWeight:700, color:"#374151", textTransform:"uppercase", letterSpacing:1, marginBottom:10 }}>📷 Photos <span style={{ color:"#dc2626" }}>* min 2 required</span></div>
+                    <div style={{ marginBottom:20 }}>
+                      <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginBottom:8 }}>
+                        {freeListingPhotos.map((f, i) => (
+                          <div key={i} style={{ position:"relative", width:80, height:60 }}>
+                            <img src={URL.createObjectURL(f)} alt="" style={{ width:80, height:60, objectFit:"cover", borderRadius:7, border:"2px solid #16a34a" }} />
+                            <button type="button" onClick={() => setFreeListingPhotos(p => p.filter((_,j) => j !== i))}
+                              style={{ position:"absolute", top:-6, right:-6, width:18, height:18, borderRadius:"50%", background:"#dc2626", color:"#fff", border:"none", cursor:"pointer", fontSize:11, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
+                          </div>
+                        ))}
+                        {freeListingPhotos.length < 10 && (
+                          <label style={{ width:80, height:60, borderRadius:7, border:"2px dashed #d1d5db", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", cursor:"pointer", background:"#f9fafb", fontSize:10, color:"#9ca3af", gap:2 }}>
+                            <span style={{ fontSize:20 }}>+</span><span>Add photo</span>
+                            <input type="file" accept="image/*" multiple style={{ display:"none" }} onChange={e => {
+                              const files = Array.from(e.target.files);
+                              setFreeListingPhotos(p => [...p, ...files].slice(0, 10));
+                              e.target.value = "";
+                            }} />
+                          </label>
+                        )}
+                      </div>
+                      {freeListingPhotos.length < 2 && (
+                        <p style={{ fontSize:11, color:"#dc2626", margin:0 }}>⚠ Upload at least 2 photos to continue ({2 - freeListingPhotos.length} more needed)</p>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div style={{ display:"flex", gap:10 }}>
+                      <button type="button" onClick={() => setFreeListingModal(false)} style={{ flex:1, padding:"10px", borderRadius:8, border:"1px solid #ddd", background:"#f5f5f5", fontWeight:600, cursor:"pointer", fontSize:13 }}>Cancel</button>
+                      <button type="submit" disabled={freeListingLoading} style={{ flex:2, padding:"10px", borderRadius:8, border:"none", background:"#16a34a", color:"#fff", fontWeight:700, cursor:"pointer", fontSize:13 }}>
+                        {freeListingLoading ? "Creating…" : "✅ Create Free Listing →"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -1011,7 +1303,6 @@ export default function AdminPage() {
               <div><label className={styles.adminLabel}>Tagline</label><input className={styles.adminInput} value={planForm.tagline} onChange={e => setPlanForm(p => ({ ...p, tagline: e.target.value }))} placeholder="Everything you need to grow" /></div>
               <div><label className={styles.adminLabel}>Original Price (₹) *</label><input className={styles.adminInput} type="number" value={planForm.originalPrice} onChange={e => setPlanForm(p => ({ ...p, originalPrice: e.target.value }))} placeholder="4999" /></div>
               <div><label className={styles.adminLabel}>Discounted Price (₹) *</label><input className={styles.adminInput} type="number" value={planForm.discountedPrice} onChange={e => setPlanForm(p => ({ ...p, discountedPrice: e.target.value }))} placeholder="1999" /></div>
-              <div><label className={styles.adminLabel}>Validity (days)</label><input className={styles.adminInput} type="number" value={planForm.validityDays} onChange={e => setPlanForm(p => ({ ...p, validityDays: e.target.value }))} /></div>
               <div><label className={styles.adminLabel}>Badge text</label><input className={styles.adminInput} value={planForm.badge} onChange={e => setPlanForm(p => ({ ...p, badge: e.target.value }))} placeholder="Most Popular" /></div>
               <div><label className={styles.adminLabel}>Badge color</label><input className={styles.adminInput} type="color" value={planForm.badgeColor} onChange={e => setPlanForm(p => ({ ...p, badgeColor: e.target.value }))} /></div>
               <div><label className={styles.adminLabel}>Display order</label><input className={styles.adminInput} type="number" value={planForm.order} onChange={e => setPlanForm(p => ({ ...p, order: e.target.value }))} /></div>
@@ -1028,7 +1319,7 @@ export default function AdminPage() {
               </button>
               {editingPlan && (
                 <button className={styles.modalBtn} style={{ background:"#6b7280" }}
-                  onClick={() => { setEditingPlan(null); setPlanForm({ name:"", tagline:"", originalPrice:"", discountedPrice:"", validityDays:365, features:"", badge:"", badgeColor:"#ff6b00", order:0 }); }}>
+                  onClick={() => { setEditingPlan(null); setPlanForm({ name:"", tagline:"", originalPrice:"", discountedPrice:"", features:"", badge:"", badgeColor:"#ff6b00", order:0 }); }}>
                   Cancel
                 </button>
               )}
@@ -1048,7 +1339,7 @@ export default function AdminPage() {
                   <s style={{ color:"var(--muted)" }}>₹{plan.originalPrice}</s>
                   {" → "}
                   <strong style={{ color:"var(--orange)" }}>₹{plan.discountedPrice}</strong>
-                  <span style={{ fontSize:11, color:"var(--muted)", marginLeft:8 }}>· {plan.validityDays}d</span>
+                  <span style={{ fontSize:11, color:"var(--muted)", marginLeft:8 }}>· Lifetime</span>
                 </div>
                 <div style={{ fontSize:11, color:"var(--muted)" }}>{(plan.features || []).join(" · ")}</div>
                 <div style={{ display:"flex", gap:8 }}>
@@ -1339,6 +1630,78 @@ export default function AdminPage() {
                   </div>
                   <button className={styles.modalClose} onClick={() => setBizModal(null)}>✕</button>
                 </div>
+                {/* ── Edit diff — prominent at top when owner re-edited ── */}
+                {bizModal.isEdited && (
+                  <div style={{ background: "#fffbeb", border: "2px solid #f59e0b", borderRadius: 10, padding: "12px 16px", marginBottom: 14 }}>
+                    <h4 style={{ fontSize: 13, fontWeight: 800, color: "#92400e", margin: "0 0 10px", display: "flex", alignItems: "center", gap: 6 }}>
+                      ✏️ Owner Re-edited — Review Changes Before Approving
+                    </h4>
+                    {bizModal.editDiff && Object.keys(bizModal.editDiff).length > 0 ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                        {Object.entries(bizModal.editDiff).map(([field, { before, after }]) => (
+                          <div key={field} style={{ background: "#fff", border: "1px solid #fcd34d", borderRadius: 8, padding: "7px 10px", fontSize: 12 }}>
+                            <div style={{ fontWeight: 700, color: "#92400e", marginBottom: 3, textTransform: "capitalize" }}>{field.replace(/([A-Z])/g, ' $1')}</div>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                              <span style={{ background: "#fee2e2", color: "#991b1b", padding: "2px 8px", borderRadius: 4 }}>Before: {typeof before === 'object' ? JSON.stringify(before) : String(before || '—')}</span>
+                              <span style={{ background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 4 }}>After: {typeof after === 'object' ? JSON.stringify(after) : String(after || '—')}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p style={{ fontSize: 12, color: "#92400e", margin: 0 }}>No text field changes detected — owner may have only updated hours, location, or photos.</p>
+                    )}
+                    <div style={{ marginTop: 10, display: "flex", gap: 8 }}>
+                      <button className={styles.modalBtn} style={{ background: "#16a34a", fontSize: 12, padding: "6px 14px" }} onClick={() => { approveListing(bizModal._id, true); setBizModal(null); }}>✅ Approve Changes</button>
+                      <button className={styles.modalBtn} style={{ background: "#dc2626", fontSize: 12, padding: "6px 14px" }} onClick={() => { setApprovalModal({ ...bizModal, _reject: true }); setBizModal(null); }}>❌ Reject</button>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Photos — always visible with approval controls ── */}
+                <div style={{ background: bizModal.photos?.some(p => p.status === 'pending') ? "#fff7ed" : "#f9fafb", border: `2px solid ${bizModal.photos?.some(p => p.status === 'pending') ? '#f59e0b' : '#e5e7eb'}`, borderRadius: 10, padding: "12px 16px", marginBottom: 14 }}>
+                  <h4 style={{ fontSize: 13, fontWeight: 700, margin: "0 0 10px", display: "flex", alignItems: "center", gap: 8 }}>
+                    📷 Photos
+                    {bizModal.photos?.some(p => p.status === 'pending') && (
+                      <span style={{ background: "#f59e0b", color: "#fff", fontSize: 11, padding: "1px 8px", borderRadius: 10, fontWeight: 700 }}>
+                        {bizModal.photos.filter(p => p.status === 'pending').length} need approval
+                      </span>
+                    )}
+                    {!bizModal.photos?.length && <span style={{ fontSize: 11, color: "#9ca3af", fontWeight: 400 }}>No photos uploaded</span>}
+                  </h4>
+                  {bizModal.photos?.length > 0 ? (
+                    <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      {bizModal.photos.map((p, i) => {
+                        const st = p.status || 'approved';
+                        return (
+                          <div key={i} style={{ width: 110 }}>
+                            <div style={{ position: "relative" }}>
+                              <img src={p.url} alt="" style={{ width: 110, height: 80, objectFit: "cover", borderRadius: 7, border: `3px solid ${st === 'pending' ? '#f59e0b' : st === 'rejected' ? '#dc2626' : '#16a34a'}` }} />
+                              <span style={{ position: "absolute", top: 3, right: 3, fontSize: 10, background: st === 'pending' ? '#f59e0b' : st === 'rejected' ? '#dc2626' : '#16a34a', color: '#fff', padding: "1px 5px", borderRadius: 4, fontWeight: 700 }}>
+                                {st === 'pending' ? '⏳' : st === 'rejected' ? '✕' : '✓'}
+                              </span>
+                            </div>
+                            {st === 'pending' && (
+                              <div style={{ display: "flex", gap: 3, marginTop: 4 }}>
+                                <button onClick={() => handlePhotoStatus(bizModal._id, p.url, 'approved')} style={{ flex: 1, fontSize: 11, padding: "3px 0", background: "#16a34a", color: "#fff", border: "none", borderRadius: 5, cursor: "pointer", fontWeight: 700 }}>✓ Approve</button>
+                                <button onClick={() => handlePhotoStatus(bizModal._id, p.url, 'rejected')} style={{ flex: 1, fontSize: 11, padding: "3px 0", background: "#dc2626", color: "#fff", border: "none", borderRadius: 5, cursor: "pointer", fontWeight: 700 }}>✕</button>
+                              </div>
+                            )}
+                            {st === 'rejected' && (
+                              <button onClick={() => handlePhotoStatus(bizModal._id, p.url, 'approved')} style={{ width: "100%", marginTop: 4, fontSize: 10, padding: "2px 0", background: "#16a34a", color: "#fff", border: "none", borderRadius: 5, cursor: "pointer" }}>Restore</button>
+                            )}
+                            {st === 'approved' && (
+                              <button onClick={() => handlePhotoStatus(bizModal._id, p.url, 'rejected')} style={{ width: "100%", marginTop: 4, fontSize: 10, padding: "2px 0", background: "#6b7280", color: "#fff", border: "none", borderRadius: 5, cursor: "pointer" }}>Remove</button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 12, color: "#9ca3af", margin: 0 }}>This listing has no photos yet.</p>
+                  )}
+                </div>
+
                 <div className={styles.bizGrid}>
                   <div>
                     <div className={styles.bizSection}>
@@ -1368,7 +1731,7 @@ export default function AdminPage() {
                     <div className={styles.bizSection}>
                       <h4 className={styles.bizSecHead}>🏷 Status & Flags</h4>
                       <div className={styles.bizRow}><span>Approved</span><span>{bizModal.isApproved ? "✅ Yes" : "❌ No"}</span></div>
-                      <div className={styles.bizRow}><span>Featured</span><span>{bizModal.featured ? "⭐ Yes" : "—"}</span></div>
+                      <div className={styles.bizRow}><span>Featured</span><span>{bizModal.featured ? `⭐ Yes${bizModal.featuredUntil ? ` (until ${new Date(bizModal.featuredUntil).toLocaleDateString("en-IN")})` : " (Forever)"}` : "—"}</span></div>
                       <div className={styles.bizRow}><span>Hidden</span><span>{bizModal.isHidden ? "🙈 Yes" : "—"}</span></div>
                       <div className={styles.bizRow}><span>Active</span><span>{bizModal.isActive ? "✅ Yes" : "❌ No"}</span></div>
                       <div className={styles.bizRow}><span>Booking</span><span>{bizModal.bookingEnabled ? "✅ Enabled" : "—"}</span></div>
@@ -1381,20 +1744,6 @@ export default function AdminPage() {
                         {bizModal.offer.expiresAt && <div className={styles.bizRow}><span>Expires</span><span>{new Date(bizModal.offer.expiresAt).toLocaleDateString("en-IN")}</span></div>}
                       </div>
                     )}
-                    {/* Photos gallery */}
-                    {bizModal.photos?.length > 0 && (
-                      <div className={styles.bizSection}>
-                        <h4 className={styles.bizSecHead}>📷 Photos ({bizModal.photos.length})</h4>
-                        <div className={styles.bizPhotoGrid}>
-                          {bizModal.photos.map((p, i) => (
-                            <a key={i} href={p.url} target="_blank" rel="noopener noreferrer">
-                              <img src={p.url} alt={`photo-${i+1}`} className={styles.bizPhotoThumb} />
-                            </a>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
                     {bizModal.adminNotes && (
                       <div className={styles.bizSection}>
                         <h4 className={styles.bizSecHead}>📌 Admin Notes</h4>
@@ -1406,7 +1755,7 @@ export default function AdminPage() {
                 <div className={styles.modalActions}>
                   {!bizModal.isApproved && <button className={styles.modalBtn} style={{ background:"#16a34a" }} onClick={() => { approveListing(bizModal._id, true); setBizModal(null); }}>✅ Approve & Nav Verify</button>}
                   {bizModal.isApproved  && <button className={styles.modalBtn} style={{ background:"#dc2626" }} onClick={() => { setApprovalModal({ ...bizModal, _reject: true }); setBizModal(null); }}>❌ Revoke Approval</button>}
-                  <button className={styles.modalBtn} style={{ background: bizModal.featured ? "#6b7280" : "#7C3AED" }} onClick={() => { featureListing(bizModal._id, !bizModal.featured); setBizModal(null); }}>
+                  <button className={styles.modalBtn} style={{ background: bizModal.featured ? "#6b7280" : "#7C3AED" }} onClick={() => { openFeatureModal(bizModal); setBizModal(null); }}>
                     {bizModal.featured ? "Remove Featured" : "⭐ Set Featured"}
                   </button>
                   {(bizModal.owner?.email || bizModal.email) && (
@@ -1817,6 +2166,40 @@ export default function AdminPage() {
               <button className={styles.modalBtn} style={{ background: approvalModal._reject ? "#dc2626" : "#16a34a" }}
                 onClick={() => approveListing(approvalModal._id, !approvalModal._reject, rejectReason)}>
                 {approvalModal._reject ? "Reject" : "Approve & Nav Verify"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Featured Listing Modal */}
+      {featureModal && (
+        <div className={styles.overlay} onClick={() => setFeatureModal(null)}>
+          <div className={styles.smallModal} onClick={e => e.stopPropagation()}>
+            <h3 className={styles.modalTitle}>{featureModal.featured ? "Remove Featured" : "⭐ Set Featured"}</h3>
+            <p className={styles.modalSub}>{featureModal.name}</p>
+            {!featureModal.featured && (
+              <div style={{ marginTop: 14 }}>
+                <label style={{ fontSize: 11, fontWeight: 700, color: "var(--navy)", display: "block", marginBottom: 6 }}>
+                  Featured Until <span style={{ color: "#9ca3af", fontWeight: 400 }}>(leave empty for no expiry)</span>
+                </label>
+                <input
+                  type="date"
+                  className={styles.adminInput}
+                  value={featuredUntilInput}
+                  min={new Date().toISOString().slice(0, 10)}
+                  onChange={e => setFeaturedUntilInput(e.target.value)}
+                />
+              </div>
+            )}
+            <div className={styles.modalActions} style={{ marginTop: 16, padding: 0, border: "none" }}>
+              <button className={styles.modalBtn} style={{ background: "#6b7280" }} onClick={() => setFeatureModal(null)}>Cancel</button>
+              <button
+                className={styles.modalBtn}
+                style={{ background: featureModal.featured ? "#6b7280" : "#7C3AED" }}
+                onClick={confirmFeature}
+              >
+                {featureModal.featured ? "Remove Featured" : "⭐ Set Featured"}
               </button>
             </div>
           </div>

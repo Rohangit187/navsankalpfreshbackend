@@ -97,7 +97,7 @@ const cancelBooking = async (req, res) => {
     const booking = await Booking.findOne({ _id: req.params.id, user: req.user._id })
     if (!booking) return res.status(404).json({ error: 'Booking not found' })
 
-    if (['confirmed', 'rejected', 'cancelled'].includes(booking.status) && booking.status !== 'pending') {
+    if (booking.status !== 'pending') {
       return res.status(400).json({ error: `Cannot cancel a ${booking.status} booking` })
     }
 

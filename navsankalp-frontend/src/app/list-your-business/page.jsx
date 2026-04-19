@@ -309,7 +309,7 @@ export default function ListYourBusinessPage() {
       {/* Hero */}
       <div className={styles.hero}>
         <div className={styles.heroBadge}>Premium Listing</div>
-        <h1 className={styles.heroTitle}>Grow Your Business with Nav Sankalp</h1>
+        <h1 className={styles.heroTitle}>Grow Your Business with Navsankalp</h1>
         <p className={styles.heroSub}>
           Reach thousands of customers in Jaipur. Get calls, bookings &amp; leads — all in one place.
         </p>
@@ -616,7 +616,7 @@ export default function ListYourBusinessPage() {
             <label className={styles.toggleRow} onClick={() => upd("bookingEnabled", !form.bookingEnabled)}>
               <div>
                 <div className={styles.toggleTitle}>Enable Online Booking</div>
-                <div className={styles.toggleSub}>Customers can book appointments directly through Nav Sankalp</div>
+                <div className={styles.toggleSub}>Customers can book appointments directly through Navsankalp</div>
               </div>
               <div className={`${styles.toggle} ${form.bookingEnabled ? styles.toggleOn : ""}`}>
                 <div className={styles.toggleThumb} />

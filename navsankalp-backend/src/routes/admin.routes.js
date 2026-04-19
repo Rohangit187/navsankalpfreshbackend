@@ -15,15 +15,19 @@ const {
   hideReview,
   adminDeleteReview,
   adminAnalytics,
+  adminCreateFreeListing,
+  adminUpdatePhotoStatus,
 } = require("../controllers/admin.controller");
 const { getAdminCategories, updateCategories } = require("../controllers/settings.controller");
 const verifyToken = require("../middleware/verifyToken");
-const verifyRole = require("../middleware/verifyRole");
+const verifyRole  = require("../middleware/verifyRole");
+const { upload }  = require("../middleware/upload");
 
 // Every admin route requires token + admin role
 router.use(verifyToken, verifyRole("admin"));
 
 // ── Listings ──────────────────────────────────────────────
+router.post("/listings/create-free", upload.array("photos", 10), adminCreateFreeListing); // create listing free for any owner
 router.get("/listings", adminGetListings); // search by name/city/category
 router.get("/listings/:id", adminGetListing); // full listing detail
 router.put("/listings/:id/approve", approveListing); // approve or reject
@@ -31,6 +35,7 @@ router.put("/listings/:id/feature", featureListing); // feature / unfeature
 router.put("/listings/:id/hide", hideListing); // hide / unhide from public
 router.put("/listings/:id/notes", addAdminNotes); // add internal admin notes
 router.put("/listings/:id/offer", setListingOffer); // set/clear promo offer badge
+router.put("/listings/:id/photos", adminUpdatePhotoStatus); // approve or reject a single photo
 router.delete("/listings/:id", adminDeleteListing); // soft delete
 
 // ── Offer management ──────────────────────────────────────

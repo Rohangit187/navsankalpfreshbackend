@@ -24,6 +24,11 @@ export default function BookingModal({ listing, onClose }) {
       toast.error('Please fill all required fields')
       return
     }
+    const digits = form.contactPhone.replace(/\D/g, '')
+    if (digits.length !== 10) {
+      toast.error('Enter a valid 10-digit phone number')
+      return
+    }
     setLoading(true)
     try {
       await api.post(`/listings/${listing._id}/bookings`, form)
@@ -73,7 +78,7 @@ export default function BookingModal({ listing, onClose }) {
                 placeholder="+91 XXXXX XXXXX"
                 type="tel"
                 value={form.contactPhone}
-                onChange={(e) => setForm({ ...form, contactPhone: e.target.value })}
+                onChange={(e) => setForm({ ...form, contactPhone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
                 required
               />
             </div>

@@ -244,6 +244,34 @@ const mail = {
     return sendEmail({ to: adminEmail, subject, html });
   },
 
+  /** Listing submitted for first review — to owner */
+  listingSubmitted: ({ to, ownerName, listingName }) => {
+    if (!to) return;
+    const { subject, html } = templates.listingSubmitted({ ownerName, listingName });
+    return sendEmail({ to, subject, html });
+  },
+
+  /** Owner's edit/changes rejected — to owner */
+  listingEditRejected: ({ to, ownerName, listingName, reason }) => {
+    if (!to) return;
+    const { subject, html } = templates.listingEditRejected({ ownerName, listingName, reason });
+    return sendEmail({ to, subject, html });
+  },
+
+  /** Booking reminder — to user, day before appointment */
+  bookingReminderUser: ({ to, customerName, listingName, date, time, address }) => {
+    if (!to) return;
+    const { subject, html } = templates.bookingReminderUser({ customerName, listingName, date, time, address });
+    return sendEmail({ to, subject, html });
+  },
+
+  /** Nightly digest — to owner, tomorrow's confirmed bookings */
+  ownerBookingDigest: ({ to, ownerName, bookings }) => {
+    if (!to || !bookings?.length) return;
+    const { subject, html } = templates.ownerBookingDigest({ ownerName, bookings });
+    return sendEmail({ to, subject, html });
+  },
+
   /** Admin alert: new paid listing awaiting approval */
   newListingPaid: ({
     listingName,

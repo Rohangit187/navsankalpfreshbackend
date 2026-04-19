@@ -64,6 +64,13 @@ const sendOTP = async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalised))
       return res.status(400).json({ error: "Enter a valid email address" });
 
+    // Rate limit: block resend if last OTP was sent within 30 seconds
+    const existing_otp = otpStore.get(normalised);
+    if (existing_otp && Date.now() < existing_otp.expires && existing_otp.sentAt && Date.now() - existing_otp.sentAt < 30_000) {
+      const wait = Math.ceil((30_000 - (Date.now() - existing_otp.sentAt)) / 1000);
+      return res.status(429).json({ error: `Please wait ${wait}s before requesting another OTP.` });
+    }
+
     const otp      = generateOTP();
     const expires  = Date.now() + 10 * 60 * 1000; // 10 minutes
 
@@ -71,7 +78,7 @@ const sendOTP = async (req, res) => {
     const existing = await User.findOne({ email: normalised, isDeleted: false });
     const name     = existing?.name || "";
 
-    otpStore.set(normalised, { otp, expires, attempts: 0 });
+    otpStore.set(normalised, { otp, expires, attempts: 0, sentAt: Date.now() });
 
     await sendEmailOTP(normalised, otp, name);
 

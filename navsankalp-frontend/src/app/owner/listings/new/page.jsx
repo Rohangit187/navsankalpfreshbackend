@@ -13,6 +13,33 @@ const LocationPicker = dynamic(
   { ssr: false },
 );
 
+const compressImage = (file) => new Promise((resolve) => {
+  try {
+    const img = new Image()
+    const url = URL.createObjectURL(file)
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file) }
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      try {
+        const canvas = document.createElement('canvas')
+        let { width, height } = img
+        const MAX_DIM = 1080
+        if (width > MAX_DIM || height > MAX_DIM) {
+          if (width > height) { height = Math.round(height * MAX_DIM / width); width = MAX_DIM }
+          else { width = Math.round(width * MAX_DIM / height); height = MAX_DIM }
+        }
+        canvas.width = width; canvas.height = height
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height)
+        canvas.toBlob((blob) => {
+          if (!blob) return resolve(file)
+          resolve(new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }))
+        }, 'image/jpeg', 0.7)
+      } catch { resolve(file) }
+    }
+    img.src = url
+  } catch { resolve(file) }
+})
+
 const CITY_COORDS = {
   Mumbai: [72.8777, 19.076],
   Delhi: [77.209, 28.6139],
@@ -190,6 +217,10 @@ export default function NewListingPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateStep(3)) return;
+    if (!editId && photos.length < 2) {
+      toast.error("Please upload at least 2 photos of your business");
+      return;
+    }
     setLoading(true);
     try {
       const coords = pinCoords ||
@@ -451,11 +482,15 @@ export default function NewListingPage() {
 
             <div className={styles.divider} />
 
-            <div className={styles.secSubHead}>📷 Photos (up to 10)</div>
+            <div className={styles.secSubHead}>📷 Photos <span style={{ color:"#dc2626", fontSize:12 }}>* minimum 2 required</span></div>
             {photos.length === 0 ? (
               <label className={styles.photoUpload}>
                 <input type="file" accept="image/*" multiple style={{ display:"none" }}
-                  onChange={e => setPhotos(Array.from(e.target.files).slice(0, 10))} />
+                  onChange={async e => {
+                    const files = Array.from(e.target.files).slice(0, 10)
+                    const compressed = await Promise.all(files.map(f => compressImage(f)))
+                    setPhotos(compressed)
+                  }} />
                 <div className={styles.photoPlaceholder}>
                   <span style={{ fontSize: 32 }}>📷</span>
                   <span className={styles.photoLabel}>Click to upload photos</span>
@@ -474,9 +509,10 @@ export default function NewListingPage() {
                 {photos.length < 10 && (
                   <label className={styles.photoAddMore}>
                     <input type="file" accept="image/*" multiple style={{ display:"none" }}
-                      onChange={e => {
-                        const newFiles = Array.from(e.target.files);
-                        setPhotos(p => [...p, ...newFiles].slice(0, 10));
+                      onChange={async e => {
+                        const newFiles = Array.from(e.target.files)
+                        const compressed = await Promise.all(newFiles.map(f => compressImage(f)))
+                        setPhotos(p => [...p, ...compressed].slice(0, 10))
                       }} />
                     <span style={{ fontSize: 24 }}>+</span>
                     <span style={{ fontSize: 11, color: 'var(--muted)' }}>Add more</span>
@@ -729,7 +765,7 @@ export default function NewListingPage() {
               <div>
                 <div className={styles.toggleTitle}>Enable Online Booking</div>
                 <div className={styles.toggleSub}>
-                  Customers can book appointments directly through Nav Sankalp
+                  Customers can book appointments directly through Navsankalp
                 </div>
               </div>
               <div

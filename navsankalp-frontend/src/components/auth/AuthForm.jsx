@@ -79,7 +79,7 @@ export default function AuthForm({ onSuccess, title, onClose }) {
   }, [emailCountdown]);
 
   const finish = (user) => {
-    toast.success("Welcome to Nav Sankalp!");
+    toast.success("Welcome to Navsankalp!");
     onSuccess(user);
   };
 
@@ -300,10 +300,10 @@ export default function AuthForm({ onSuccess, title, onClose }) {
         {/* Tabs */}
         {!showPhoneCollect && ((authMethod === "otp" && phoneStep === "phone") || (authMethod === "email" && !showForgot && emailStep === "form")) && (
           <div className={styles.tabs}>
-            <button className={`${styles.tab} ${authMethod === "otp" ? styles.tabActive : ""}`} onClick={() => setAuthMethod("otp")} type="button">
+            <button className={`${styles.tab} ${authMethod === "otp" ? styles.tabActive : ""}`} onClick={() => { setAuthMethod("otp"); setPhoneStep("phone"); setEmail(""); setOtp(""); setDevOtp(""); setCountdown(0); }} type="button">
               ✉️ Email OTP
             </button>
-            <button className={`${styles.tab} ${authMethod === "email" ? styles.tabActive : ""}`} onClick={() => setAuthMethod("email")} type="button">
+            <button className={`${styles.tab} ${authMethod === "email" ? styles.tabActive : ""}`} onClick={() => { setAuthMethod("email"); setEmailStep("form"); setEmailAddr(""); setPassword(""); setEmailName(""); setSignupPhone(""); setEmailOtp(""); setEmailCountdown(0); setIsSignup(false); }} type="button">
               🔑 Password
             </button>
           </div>
@@ -458,7 +458,7 @@ export default function AuthForm({ onSuccess, title, onClose }) {
             <div className={styles.switchRow}>
               {isSignup
                 ? <>Already have an account? <button type="button" className={styles.switchBtn} onClick={() => { setIsSignup(false); setEmailStep("form"); }}>Sign in</button></>
-                : <>New to Nav Sankalp? <button type="button" className={styles.switchBtn} onClick={() => { setIsSignup(true); setEmailStep("form"); }}>Create account</button></>
+                : <>New to Navsankalp? <button type="button" className={styles.switchBtn} onClick={() => { setIsSignup(true); setEmailStep("form"); }}>Create account</button></>
               }
             </div>
             <div className={styles.divider}><span>or</span></div>
