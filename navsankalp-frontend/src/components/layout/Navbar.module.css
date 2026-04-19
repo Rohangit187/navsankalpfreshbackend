@@ -576,11 +576,16 @@
   }
   .bookingsLink { display: none; }
   .iconLink     { display: none; }
-  .btnLogin     { display: none; }
   .btnDash      { display: none; }
   .citySelect   { display: none; }
   .logoText     { font-size: 14px; }
   .searchInput::placeholder { font-size: 12px; }
+  /* show compact login on mobile when logged out */
+  .btnLogin {
+    display: flex;
+    padding: 6px 12px;
+    font-size: 11px;
+  }
   /* cap dropdown so it never reaches the bottom MobileNav */
   .searchDrop { max-height: 52vh; overflow-y: auto; }
   .sugDrop    { max-height: 40vh; overflow-y: auto; }

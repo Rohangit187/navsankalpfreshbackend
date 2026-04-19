@@ -88,8 +88,8 @@ export function AuthProvider({ children }) {
     return data;
   };
 
-  const completeProfile = async (email, name) => {
-    const data = await api.post("/auth/complete-profile", { email, name });
+  const completeProfile = async (email, name, phone) => {
+    const data = await api.post("/auth/complete-profile", { email, name, ...(phone && { phone }) });
     if (data.token) {
       saveToken(data.token, data.user);
     }
@@ -104,13 +104,23 @@ export function AuthProvider({ children }) {
   };
 
   // ── Email signup (own bcrypt — no Firebase) ───────────
-  const signupWithEmail = async (email, password, name) => {
-    const data = await api.post("/auth/register-email", { email, password, name });
+  const signupWithEmail = async (email, password, name, phone) => {
+    const data = await api.post("/auth/register-email", { email, password, name, ...(phone && { phone }) });
     saveToken(data.token, data.user);
     return data;
   };
 
+  const updatePhone = async (phone) => {
+    const data = await api.put("/auth/me", { phone });
+    setUser(data.user);
+    return data.user;
+  };
+
   // ── Forgot / reset password ───────────────────────────
+  const checkEmailOTP = async (email, otp) => {
+    return await api.post("/auth/check-otp", { email, otp });
+  };
+
   const forgotPassword = async (email) => {
     return await api.post("/auth/forgot-password", { email });
   };
@@ -221,6 +231,8 @@ export function AuthProvider({ children }) {
         savedIds,
         toggleSave,
         addEmail,
+        checkEmailOTP,
+        updatePhone,
         sendPhoneOTP,
         verifyPhoneOTP,
       }}

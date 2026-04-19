@@ -35,9 +35,9 @@
 .breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; }
 .breadcrumb a { color: var(--orange); text-decoration: none; }
 
-.photos { display: flex; gap: 6px; margin-bottom: 14px; }
+.photos { display: flex; gap: 6px; margin-bottom: 14px; height: 260px; }
 .mainPhoto {
-  flex: 2; height: 200px; border-radius: 14px;
+  flex: 2; height: 100%; border-radius: 14px;
   display: flex; align-items: center; justify-content: center;
   overflow: hidden; position: relative;
 }
@@ -53,8 +53,8 @@
 }
 .viewAllBtn:hover { background: rgba(0,0,0,.75); }
 .photoInitial { color: white; font-size: 60px; font-weight: 800; opacity: .25; }
-.sidePhotos { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.sidePhoto { flex: 1; border-radius: 12px; overflow: hidden; position: relative; }
+.sidePhotos { flex: 1; display: flex; flex-direction: column; gap: 6px; height: 100%; }
+.sidePhoto { flex: 1; min-height: 0; border-radius: 12px; overflow: hidden; position: relative; }
 .moreOverlay {
   position: absolute; inset: 0;
   background: rgba(0,0,0,.52);
@@ -347,7 +347,8 @@
 @media (max-width: 480px) {
   .page       { padding: 8px; }
   .card       { padding: 12px; border-radius: 12px; margin-bottom: 10px; }
-  .mainPhoto  { height: 200px; border-radius: 12px; }
+  .photos     { height: 180px; }
+  .mainPhoto  { height: 100%; border-radius: 12px; }
   .name       { font-size: 16px; }
   .actionBtns { gap: 7px; }
   .btnCall    { font-size: 13px; padding: 12px; }

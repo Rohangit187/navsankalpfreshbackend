@@ -476,6 +476,17 @@
   .layout    { padding: 8px; }
   .statsGrid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
   .sidebar   { padding: 10px; border-radius: 12px; }
+  .listingRow { flex-wrap: wrap; }
+  .listingInfo { min-width: 0; flex: 1; }
+  .listingBtns { width: 100%; }
+  .editBtn, .viewBtn, .closureBtn, .offerBtn, .photoBtn {
+    padding: 7px 10px;
+    font-size: 11px;
+  }
+  .statNum { font-size: 20px; }
+  .section  { padding: 12px 10px; }
+  .bookingCard { padding: 10px; }
+  .bookingAvatar { width: 34px; height: 34px; font-size: 14px; }
 }
 .empty {
   text-align: center;
@@ -613,6 +624,12 @@
   cursor: pointer;
   font-family: inherit;
 }
+.listingBtns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .waBtn {
   background: #25d366;
   border: none;

@@ -37,22 +37,21 @@ function MobileNavInner() {
 
   const isOwner = user?.role === 'owner' || user?.role === 'admin'
 
-  // Bookings: go to my-bookings for logged-in users, else login
   const bookingsHref = user ? '/my-bookings' : '/login?redirect=/my-bookings'
-  // Account: owner → dashboard, regular → login if logged out
   const accountHref  = !user
     ? '/login'
     : isOwner
       ? '/owner/dashboard'
-      : '/my-bookings?tab=saved'
+      : '/profile'
+  const accountLabel = !user ? 'Login' : isOwner ? 'Dashboard' : 'Account'
+  const accountActive = path === '/owner/dashboard' || path === '/login' || path === '/profile'
 
   const items = [
-    { href: '/',            icon: <HomeIcon />,    label: 'Home',     active: path === '/' },
-    { href: '/search',      icon: <SearchIcon />,  label: 'Search',   active: path.startsWith('/search') },
-    { href: '/list-your-business', icon: null,     label: 'List Biz', active: path === '/list-your-business', center: true },
-    { href: bookingsHref,   icon: <BookingIcon />, label: 'Bookings', active: path === '/my-bookings' },
-    { href: accountHref,    icon: <AccountIcon />, label: isOwner ? 'Dashboard' : 'Account',
-      active: path === '/owner/dashboard' || path === '/login' },
+    { href: '/',                   icon: <HomeIcon />,    label: 'Home',     active: path === '/' },
+    { href: '/search',             icon: <SearchIcon />,  label: 'Search',   active: path.startsWith('/search') },
+    { href: '/list-your-business', icon: null,            label: 'List',     active: path === '/list-your-business', center: true },
+    { href: bookingsHref,          icon: <BookingIcon />, label: 'Bookings', active: path === '/my-bookings' },
+    { href: accountHref,           icon: <AccountIcon />, label: accountLabel, active: accountActive },
   ]
 
   return (

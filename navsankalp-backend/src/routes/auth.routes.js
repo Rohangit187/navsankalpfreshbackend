@@ -3,6 +3,7 @@ const {
   sendOTP,
   verifyOTP,
   completeProfile,
+  checkOTP,
   addEmail,
   addPhoneSend,
   addPhoneVerify,
@@ -21,6 +22,7 @@ const verifyTokenOrCreate = require("../middleware/verifyTokenOrCreate");
 router.post("/send-otp", sendOTP);
 router.post("/verify-otp", verifyOTP);
 router.post("/complete-profile", completeProfile);
+router.post("/check-otp",       checkOTP);
 
 // ── Email/Password (our own — no Firebase needed) ─────────
 router.post("/register-email",   registerEmail);

@@ -854,12 +854,6 @@ export default function HomePage() {
                             📞 Call
                           </button>
                         )}
-                        <button
-                          className={styles.cardActionShare}
-                          onClick={(e) => handleShare(e, b)}
-                        >
-                          ⤴ Share
-                        </button>
                         {b.bookingEnabled && (
                           <button
                             className={styles.cardActionBook}
@@ -868,6 +862,12 @@ export default function HomePage() {
                             📅 Book
                           </button>
                         )}
+                        <button
+                          className={styles.cardActionShare}
+                          onClick={(e) => handleShare(e, b)}
+                        >
+                          ⤴ Share
+                        </button>
                       </div>
                     )}
                   </div>
@@ -1065,12 +1065,6 @@ export default function HomePage() {
                                 📞 Call
                               </button>
                             )}
-                            <button
-                              className={styles.cardActionShare}
-                              onClick={(e) => handleShare(e, b)}
-                            >
-                              ⤴ Share
-                            </button>
                             {b.bookingEnabled && (
                               <button
                                 className={styles.cardActionBook}
@@ -1079,6 +1073,12 @@ export default function HomePage() {
                                 📅 Book
                               </button>
                             )}
+                            <button
+                              className={styles.cardActionShare}
+                              onClick={(e) => handleShare(e, b)}
+                            >
+                              ⤴ Share
+                            </button>
                           </div>
                         )}
                       </div>
@@ -1426,12 +1426,6 @@ export default function HomePage() {
                                     📞 Call
                                   </button>
                                 )}
-                                <button
-                                  className={styles.cardActionShare}
-                                  onClick={(e) => handleShare(e, b)}
-                                >
-                                  ⤴ Share
-                                </button>
                                 {b.bookingEnabled && (
                                   <button
                                     className={styles.cardActionBook}
@@ -1440,6 +1434,12 @@ export default function HomePage() {
                                     📅 Book
                                   </button>
                                 )}
+                                <button
+                                  className={styles.cardActionShare}
+                                  onClick={(e) => handleShare(e, b)}
+                                >
+                                  ⤴ Share
+                                </button>
                               </div>
                             )}
                           </div>
@@ -1599,12 +1599,6 @@ export default function HomePage() {
                               📞 Call
                             </button>
                           )}
-                          <button
-                            className={styles.cardActionShare}
-                            onClick={(e) => handleShare(e, b)}
-                          >
-                            ⤴ Share
-                          </button>
                           {b.bookingEnabled && (
                             <button
                               className={styles.cardActionBook}
@@ -1613,6 +1607,12 @@ export default function HomePage() {
                               📅 Book
                             </button>
                           )}
+                          <button
+                            className={styles.cardActionShare}
+                            onClick={(e) => handleShare(e, b)}
+                          >
+                            ⤴ Share
+                          </button>
                         </div>
                       )}
                     </div>

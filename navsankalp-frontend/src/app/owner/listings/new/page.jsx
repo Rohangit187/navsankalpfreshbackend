@@ -111,7 +111,7 @@ export default function NewListingPage() {
     const load = async () => {
       setFetching(true);
       try {
-        const data = await api.get(`/listings/${editId}`);
+        const data = await api.get(`/listings/owner/listings/${editId}`);
         const l = data.listing || data;
         setForm({
           name: l.name || "",

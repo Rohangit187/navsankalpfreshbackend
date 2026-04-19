@@ -562,7 +562,7 @@ export default function OwnerDashboard() {
                       })()}
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <div className={styles.listingBtns}>
                     <button
                       className={styles.editBtn}
                       onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}

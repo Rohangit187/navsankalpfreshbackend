@@ -214,9 +214,9 @@ export default function BusinessCard({ listing }) {
 
         {/* Bottom: full-width action buttons */}
         <div className={styles.actions} onClick={(e) => e.preventDefault()}>
-          <button className={styles.btnCall} onClick={handleCall}>📞 Call</button>
-          <button className={styles.btnWA} onClick={handleWA}>💬 WA</button>
-          <button className={styles.btnQuote} onClick={gateAction('Login to send a free quote request', () => setShowQuote(true))}>Get Quote</button>
+          <button className={styles.btnCall} onClick={handleCall} title="Call">📞 Call</button>
+          <button className={styles.btnWA} onClick={handleWA} title="WhatsApp">💬 WA</button>
+          <button className={styles.btnQuote} onClick={gateAction('Login to send a free quote request', () => setShowQuote(true))}>Quote</button>
           {listing.bookingEnabled && (
             <button
               className={styles.btnBook}

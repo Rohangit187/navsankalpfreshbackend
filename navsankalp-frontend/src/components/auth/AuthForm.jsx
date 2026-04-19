@@ -28,6 +28,7 @@ export default function AuthForm({ onSuccess, title, onClose }) {
   const {
     sendOTP, verifyOTP, completeProfile,
     loginWithGoogle, loginWithEmail, signupWithEmail, forgotPassword,
+    checkEmailOTP, updatePhone,
     sendPhoneOTP, verifyPhoneOTP,
   } = useAuth();
 
@@ -47,6 +48,15 @@ export default function AuthForm({ onSuccess, title, onClose }) {
   const [emailName, setEmailName]     = useState("");
   const [isSignup, setIsSignup]       = useState(false);
   const [confirmPass, setConfirmPass] = useState("");
+  const [signupPhone, setSignupPhone] = useState("");
+  const [emailStep, setEmailStep]     = useState("form"); // "form" | "otp"
+  const [emailOtp, setEmailOtp]       = useState("");
+  const [emailCountdown, setEmailCountdown] = useState(0);
+
+  // ── Phone collection (no OTP — just save) ─────────────────
+  const [showPhoneCollect, setShowPhoneCollect] = useState(false)
+  const [collectPhone, setCollectPhone]         = useState('')
+  const [pendingUser, setPendingUser]           = useState(null)
 
   // ── Forgot password ───────────────────────────────────────
   const [showForgot, setShowForgot]   = useState(false);
@@ -61,6 +71,12 @@ export default function AuthForm({ onSuccess, title, onClose }) {
     const t = setTimeout(() => setCountdown(c => c - 1), 1000);
     return () => clearTimeout(t);
   }, [countdown]);
+
+  useEffect(() => {
+    if (emailCountdown <= 0) return;
+    const t = setTimeout(() => setEmailCountdown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [emailCountdown]);
 
   const finish = (user) => {
     toast.success("Welcome to Nav Sankalp!");
@@ -91,6 +107,9 @@ export default function AuthForm({ onSuccess, title, onClose }) {
       const data = await verifyOTP(email.trim().toLowerCase(), otp);
       if (data.isNewUser && !data.token) {
         setPhoneStep("name");
+      } else if (!data.user?.phone) {
+        setPendingUser(data.user);
+        setShowPhoneCollect(true);
       } else {
         finish(data.user);
       }
@@ -101,9 +120,10 @@ export default function AuthForm({ onSuccess, title, onClose }) {
   const handleCompleteName = async (e) => {
     e?.preventDefault();
     if (!name.trim()) { toast.error("Enter your name"); return; }
+    if (collectPhone.length !== 10) { toast.error("Enter valid 10-digit mobile number"); return; }
     setLoading(true);
     try {
-      const data = await completeProfile(email.trim().toLowerCase(), name);
+      const data = await completeProfile(email.trim().toLowerCase(), name, collectPhone);
       finish(data.user);
     } catch (err) { toast.error(err.message || "Failed to create account"); }
     finally { setLoading(false); }
@@ -117,12 +137,22 @@ export default function AuthForm({ onSuccess, title, onClose }) {
       if (!emailName.trim()) { toast.error("Enter your name"); return; }
       if (password.length < 6) { toast.error("Password must be at least 6 characters"); return; }
       if (password !== confirmPass) { toast.error("Passwords do not match"); return; }
+      if (signupPhone.length !== 10) { toast.error("Enter valid 10-digit mobile number"); return; }
+      // Send OTP to verify email before creating account
+      setLoading(true);
+      try {
+        const data = await sendOTP(emailAddr.trim().toLowerCase());
+        if (data.devOtp) setDevOtp(data.devOtp);
+        setEmailCountdown(RESEND_SECONDS);
+        setEmailStep("otp");
+        setEmailOtp("");
+      } catch (err) { toast.error(err.message || "Failed to send OTP"); }
+      finally { setLoading(false); }
+      return;
     }
     setLoading(true);
     try {
-      const data = isSignup
-        ? await signupWithEmail(emailAddr, password, emailName)
-        : await loginWithEmail(emailAddr, password);
+      const data = await loginWithEmail(emailAddr, password);
       finish(data.user);
     } catch (err) {
       const msg =
@@ -135,14 +165,57 @@ export default function AuthForm({ onSuccess, title, onClose }) {
     } finally { setLoading(false); }
   };
 
+  const handleEmailOTPVerify = async (e) => {
+    e.preventDefault();
+    if (emailOtp.length < 6) { toast.error("Enter 6-digit OTP"); return; }
+    setLoading(true);
+    try {
+      await checkEmailOTP(emailAddr.trim().toLowerCase(), emailOtp);
+      const data = await signupWithEmail(emailAddr, password, emailName, signupPhone);
+      finish(data.user);
+    } catch (err) { toast.error(err.message || "Invalid OTP"); }
+    finally { setLoading(false); }
+  };
+
+  const handleEmailOTPResend = async () => {
+    setLoading(true);
+    try {
+      const data = await sendOTP(emailAddr.trim().toLowerCase());
+      if (data.devOtp) setDevOtp(data.devOtp);
+      setEmailCountdown(RESEND_SECONDS);
+      setEmailOtp("");
+      toast.success("OTP resent!");
+    } catch (err) { toast.error(err.message || "Failed to resend OTP"); }
+    finally { setLoading(false); }
+  };
+
   // ── Google ────────────────────────────────────────────────
   const handleGoogle = async () => {
     setLoading(true);
     try {
       const user = await loginWithGoogle();
-      finish(user);
+      if (!user.phone) {
+        setPendingUser(user);
+        setShowPhoneCollect(true);
+      } else {
+        finish(user);
+      }
     } catch (err) {
       toast.error(err.message || "Google login failed");
+    } finally { setLoading(false); }
+  };
+
+  const handlePhoneCollect = async (e, skip = false) => {
+    if (e) e.preventDefault();
+    if (skip) { finish(pendingUser); return; }
+    const cleaned = collectPhone.replace(/\D/g, '').slice(0, 10);
+    if (cleaned.length !== 10) { toast.error('Enter valid 10-digit mobile number'); return; }
+    setLoading(true);
+    try {
+      const updatedUser = await updatePhone(cleaned);
+      finish(updatedUser);
+    } catch (err) {
+      toast.error(err.message || 'Failed to save number');
     } finally { setLoading(false); }
   };
 
@@ -161,15 +234,17 @@ export default function AuthForm({ onSuccess, title, onClose }) {
 
   // ── Derived header text ───────────────────────────────────
   const headerTitle = title || (
-    authMethod === "email"
-      ? (showForgot ? "Reset Password" : isSignup ? "Create Account" : "Sign In")
+    showPhoneCollect ? "Add Mobile Number"
+    : authMethod === "email"
+      ? (showForgot ? "Reset Password" : emailStep === "otp" ? "Verify Email" : isSignup ? "Create Account" : "Sign In")
       : phoneStep === "phone" ? "Login or Sign Up"
       : phoneStep === "otp"  ? "Enter OTP"
       : "Create Account"
   );
   const headerSub =
-    authMethod === "email"
-      ? (showForgot ? "We'll send a reset link to your email" : isSignup ? "Sign up with your email address" : "Welcome back!")
+    showPhoneCollect ? "We'll save it to your account — no OTP needed"
+    : authMethod === "email"
+      ? (showForgot ? "We'll send a reset link to your email" : emailStep === "otp" ? `OTP sent to ${emailAddr}` : isSignup ? "Sign up with your email address" : "Welcome back!")
       : phoneStep === "phone" ? "Enter your email to receive a one-time code"
       : phoneStep === "otp"  ? `OTP sent to ${email}`
       : "Just one more step";
@@ -205,8 +280,25 @@ export default function AuthForm({ onSuccess, title, onClose }) {
       {/* Body */}
       <div className={styles.body}>
 
+        {/* ── PHONE COLLECT STEP (after OTP/Google login when phone missing) ── */}
+        {showPhoneCollect && (
+          <form onSubmit={handlePhoneCollect}>
+            <div className={styles.newBadge}>📱 One last step</div>
+            <div className={styles.fg}>
+              <label className={styles.label}>Mobile Number</label>
+              <input className={styles.input} type="tel" placeholder="10-digit mobile number"
+                value={collectPhone}
+                onChange={e => setCollectPhone(e.target.value.replace(/\D/g,'').slice(0,10))}
+                autoFocus />
+            </div>
+            <button className={styles.btnPrimary} type="submit" disabled={loading || collectPhone.length !== 10}>
+              {loading ? "Saving..." : "Save & Continue →"}
+            </button>
+          </form>
+        )}
+
         {/* Tabs */}
-        {((authMethod === "otp" && phoneStep === "phone") || (authMethod === "email" && !showForgot)) && (
+        {!showPhoneCollect && ((authMethod === "otp" && phoneStep === "phone") || (authMethod === "email" && !showForgot && emailStep === "form")) && (
           <div className={styles.tabs}>
             <button className={`${styles.tab} ${authMethod === "otp" ? styles.tabActive : ""}`} onClick={() => setAuthMethod("otp")} type="button">
               ✉️ Email OTP
@@ -218,7 +310,7 @@ export default function AuthForm({ onSuccess, title, onClose }) {
         )}
 
         {/* ── OTP FLOW ── */}
-        {authMethod === "otp" && (
+        {!showPhoneCollect && authMethod === "otp" && (
           <>
             {phoneStep === "phone" && (
               <form onSubmit={handleSendOTP}>
@@ -271,7 +363,13 @@ export default function AuthForm({ onSuccess, title, onClose }) {
                   <input className={styles.input} placeholder="e.g. Rahul Sharma"
                     value={name} onChange={e => setName(e.target.value)} autoFocus />
                 </div>
-                <button className={styles.btnPrimary} type="submit" disabled={loading || !name.trim()}>
+                <div className={styles.fg}>
+                  <label className={styles.label}>Mobile Number</label>
+                  <input className={styles.input} type="tel" placeholder="10-digit mobile number"
+                    value={collectPhone}
+                    onChange={e => setCollectPhone(e.target.value.replace(/\D/g,'').slice(0,10))} />
+                </div>
+                <button className={styles.btnPrimary} type="submit" disabled={loading || !name.trim() || collectPhone.length !== 10}>
                   {loading ? "Creating..." : "Continue →"}
                 </button>
               </form>
@@ -279,8 +377,39 @@ export default function AuthForm({ onSuccess, title, onClose }) {
           </>
         )}
 
-        {/* ── PASSWORD FLOW ── */}
-        {authMethod === "email" && !showForgot && (
+        {/* ── PASSWORD FLOW — OTP VERIFY STEP ── */}
+        {!showPhoneCollect && authMethod === "email" && !showForgot && emailStep === "otp" && (
+          <form onSubmit={handleEmailOTPVerify}>
+            <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 14 }}>
+              OTP sent to <strong>{emailAddr}</strong>. Enter it below to verify your email.
+            </p>
+            <div className={styles.fg}>
+              <label className={styles.label}>Enter 6-digit OTP</label>
+              <input className={styles.input} placeholder="• • • • • •"
+                value={emailOtp} onChange={e => setEmailOtp(e.target.value.replace(/\D/g,"").slice(0,6))}
+                type="tel" maxLength={6} autoFocus
+                style={{ textAlign:"center", fontSize:22, letterSpacing:10, fontWeight:700 }} />
+              {devOtp && <div className={styles.devHint}>🛠 Dev OTP: <strong>{devOtp}</strong></div>}
+            </div>
+            <button className={styles.btnPrimary} type="submit" disabled={loading || emailOtp.length < 6}>
+              {loading ? "Verifying..." : "Verify & Create Account →"}
+            </button>
+            <div className={styles.resendRow}>
+              <button type="button" className={styles.btnBack}
+                onClick={() => { setEmailStep("form"); setEmailOtp(""); setDevOtp(""); }}>
+                ← Change details
+              </button>
+              <button type="button"
+                className={`${styles.resendBtn} ${emailCountdown > 0 ? styles.resendDisabled : ""}`}
+                onClick={handleEmailOTPResend} disabled={emailCountdown > 0 || loading}>
+                {emailCountdown > 0 ? `Resend in ${emailCountdown}s` : "Resend OTP"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ── PASSWORD FLOW — FORM ── */}
+        {!showPhoneCollect && authMethod === "email" && !showForgot && emailStep === "form" && (
           <form onSubmit={handleEmailAuth}>
             {isSignup && (
               <div className={styles.fg}>
@@ -315,13 +444,21 @@ export default function AuthForm({ onSuccess, title, onClose }) {
                   value={confirmPass} onChange={e => setConfirmPass(e.target.value)} />
               </div>
             )}
+            {isSignup && (
+              <div className={styles.fg}>
+                <label className={styles.label}>Mobile Number *</label>
+                <input className={styles.input} type="tel" placeholder="10-digit mobile number"
+                  value={signupPhone}
+                  onChange={e => setSignupPhone(e.target.value.replace(/\D/g,'').slice(0,10))} />
+              </div>
+            )}
             <button className={styles.btnPrimary} type="submit" disabled={loading}>
-              {loading ? (isSignup ? "Creating account..." : "Signing in...") : (isSignup ? "Create Account →" : "Sign In →")}
+              {loading ? (isSignup ? "Sending OTP..." : "Signing in...") : (isSignup ? "Send OTP to Verify →" : "Sign In →")}
             </button>
             <div className={styles.switchRow}>
               {isSignup
-                ? <>Already have an account? <button type="button" className={styles.switchBtn} onClick={() => setIsSignup(false)}>Sign in</button></>
-                : <>New to Nav Sankalp? <button type="button" className={styles.switchBtn} onClick={() => setIsSignup(true)}>Create account</button></>
+                ? <>Already have an account? <button type="button" className={styles.switchBtn} onClick={() => { setIsSignup(false); setEmailStep("form"); }}>Sign in</button></>
+                : <>New to Nav Sankalp? <button type="button" className={styles.switchBtn} onClick={() => { setIsSignup(true); setEmailStep("form"); }}>Create account</button></>
               }
             </div>
             <div className={styles.divider}><span>or</span></div>
@@ -332,7 +469,7 @@ export default function AuthForm({ onSuccess, title, onClose }) {
         )}
 
         {/* ── FORGOT PASSWORD ── */}
-        {authMethod === "email" && showForgot && (
+        {!showPhoneCollect && authMethod === "email" && showForgot && (
           forgotSent ? (
             <div className={styles.forgotSuccess}>
               <div style={{ fontSize: 36, marginBottom: 8 }}>📧</div>

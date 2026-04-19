@@ -206,6 +206,35 @@ const completeProfile = async (req, res) => {
   }
 };
 
+// ── POST /api/auth/check-otp ─────────────────────────────
+// Verifies OTP and marks it used — does NOT create a user.
+// Used by email+password signup to confirm email before account creation.
+const checkOTP = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+    if (!email || !otp) return res.status(400).json({ error: 'Email and OTP are required' });
+    const normalised = email.toLowerCase().trim();
+    const stored = otpStore.get(normalised);
+    if (!stored) return res.status(400).json({ error: 'OTP expired. Request a new one.' });
+    if (Date.now() > stored.expires) {
+      otpStore.delete(normalised);
+      return res.status(400).json({ error: 'OTP expired. Request a new one.' });
+    }
+    if (stored.attempts >= 5) {
+      otpStore.delete(normalised);
+      return res.status(400).json({ error: 'Too many attempts. Request a new OTP.' });
+    }
+    if (stored.otp !== otp.toString()) {
+      stored.attempts += 1;
+      return res.status(400).json({ error: `Invalid OTP. ${5 - stored.attempts} attempts left.` });
+    }
+    otpStore.delete(normalised);
+    res.json({ success: true, valid: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 // ── GET /api/auth/me ──────────────────────────────────────
 const getMe = async (req, res) => {
   try {
@@ -352,7 +381,7 @@ const addPhoneVerify = async (req, res) => {
 // ── POST /api/auth/register-email ────────────────────────
 const registerEmail = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, phone } = req.body;
     if (!name || !email || !password)
       return res.status(400).json({ error: "Name, email and password are required" });
     if (password.length < 6)
@@ -368,6 +397,7 @@ const registerEmail = async (req, res) => {
       name:          name.trim(),
       email:         email.toLowerCase(),
       passwordHash,
+      ...(phone && { phone: cleanPhone(phone) }),
       emailVerified: true,
       phoneVerified: false,
       welcomeSent:   true,
@@ -472,6 +502,7 @@ module.exports = {
   sendOTP,
   verifyOTP,
   completeProfile,
+  checkOTP,
   addEmail,
   addPhoneSend,
   addPhoneVerify,
