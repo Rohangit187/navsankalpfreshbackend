@@ -64,19 +64,52 @@ const approveListing = async (req, res) => {
 
     const wasEdited = listing.isEdited  // capture before clearing
 
-    listing.isApproved      = approved
-    listing.isEdited        = false
-    listing.editDiff        = null
-    listing.verified        = verified || false
-    listing.rejectionReason = approved ? null : (reason || 'Does not meet our guidelines')
-    if (req.body.adminNotes) listing.adminNotes = req.body.adminNotes
-
-    // Approve all pending photos when approving the listing
-    if (approved) {
-      listing.photos = listing.photos.map(p =>
-        p.status === 'pending' ? { ...p.toObject(), status: 'approved' } : p
-      )
+    if (wasEdited && listing.editDiff?.pending) {
+      // Re-edit of an already-approved listing
+      if (approved) {
+        // Apply the pending changes to the live listing fields
+        const pending = listing.editDiff.pending
+        const applyFields = [
+          'name', 'category', 'subcategory', 'subcategories', 'description', 'tags',
+          'phone', 'altPhone', 'email', 'website', 'whatsapp', 'googleMapLink',
+          'address', 'location', 'hours',
+          'bookingEnabled', 'homeVisit', 'bookingDuration', 'bookingAdvance',
+        ]
+        applyFields.forEach(f => { if (pending[f] !== undefined) listing[f] = pending[f] })
+        // markModified so Mongoose detects nested object changes
+        listing.markModified('address')
+        listing.markModified('location')
+        listing.markModified('hours')
+        listing.markModified('subcategories')
+        listing.markModified('tags')
+        if (pending.photos) {
+          listing.photos = pending.photos.map(p => ({ ...p, status: 'approved' }))
+        }
+        listing.verified        = verified || false
+        listing.rejectionReason = null
+      } else {
+        // Reject: discard the pending edit — old approved data stays, listing stays live
+        listing.rejectionReason = reason || 'Your recent changes were not approved'
+      }
+      // Either way the listing stays approved and published
+      listing.isApproved = true
+      listing.isEdited   = false
+      listing.editDiff   = null
+    } else {
+      // First-time listing: normal approve/reject flow
+      listing.isApproved      = approved
+      listing.isEdited        = false
+      listing.editDiff        = null
+      listing.verified        = verified || false
+      listing.rejectionReason = approved ? null : (reason || 'Does not meet our guidelines')
+      if (approved) {
+        listing.photos = listing.photos.map(p =>
+          p.status === 'pending' ? { ...p.toObject(), status: 'approved' } : p
+        )
+      }
     }
+
+    if (req.body.adminNotes) listing.adminNotes = req.body.adminNotes
     await listing.save()
 
     // Invalidate cache
@@ -387,7 +420,7 @@ const adminCreateFreeListing = async (req, res) => {
   try {
     const {
       ownerPhone, ownerEmail, name, category, phone,
-      altPhone, email, website, whatsapp, description,
+      altPhone, email, website, whatsapp, googleMapLink, description,
       subcategories, tags, address, location,
       bookingEnabled, homeVisit,
     } = req.body
@@ -422,9 +455,10 @@ const adminCreateFreeListing = async (req, res) => {
       phone,
       altPhone:  altPhone  || '',
       email:     email     || '',
-      website:   website   || '',
-      whatsapp:  whatsapp  || '',
-      description: description || '',
+      website:       website       || '',
+      whatsapp:      whatsapp      || '',
+      googleMapLink: googleMapLink || '',
+      description:   description   || '',
       tags: tagsArr,
       address: addressObj,
       location: { type: 'Point', coordinates: coordsArr },

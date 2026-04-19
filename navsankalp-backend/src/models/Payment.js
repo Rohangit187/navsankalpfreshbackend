@@ -20,10 +20,10 @@ const paymentSchema = new mongoose.Schema(
       default: 'created',
     },
 
-    // ── PhonePe ────────────────────────────────────────────
-    merchantTransactionId: { type: String, unique: true },
-    phonepePaymentId:      { type: String },
-    phonepeResponse:       { type: mongoose.Schema.Types.Mixed },
+    // ── Razorpay ───────────────────────────────────────────
+    merchantTransactionId: { type: String, unique: true }, // Razorpay order_id
+    gatewayPaymentId:      { type: String },               // Razorpay payment_id
+    gatewayResponse:       { type: mongoose.Schema.Types.Mixed },
 
     // ── Coupon ─────────────────────────────────────────────
     coupon: { type: String },

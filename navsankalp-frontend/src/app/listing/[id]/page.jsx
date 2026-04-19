@@ -479,9 +479,12 @@ export default function ListingDetailPage() {
                 </div>
               )}
 
-              {listing.location?.coordinates?.length === 2 && (() => {
-                const lat = listing.location.coordinates[1];
-                const lng = listing.location.coordinates[0];
+              {(listing.location?.coordinates?.length === 2 || listing.googleMapLink) && (() => {
+                const hasCoords = listing.location?.coordinates?.length === 2;
+                const lat = hasCoords ? listing.location.coordinates[1] : null;
+                const lng = hasCoords ? listing.location.coordinates[0] : null;
+                // Use GMB link for directions if available, else fall back to coordinate-based nav
+                const directionsHref = listing.googleMapLink || (hasCoords ? getNavigationUrl(lat, lng) : null);
                 return (
                   <div className={styles.infoRow}>
                     <div className={styles.infoIcon}>📍</div>
@@ -489,42 +492,48 @@ export default function ListingDetailPage() {
                       <div className={styles.infoLabel}>Navigate</div>
                       {user ? (
                         <div style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
-                          <a
-                            href={getNavigationUrl(lat, lng)}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{
-                              display: "inline-flex", alignItems: "center", gap: 6,
-                              background: "var(--orange)", color: "#fff",
-                              fontSize: 11, fontWeight: 700, padding: "5px 11px",
-                              borderRadius: 7, textDecoration: "none", border: "none",
-                              boxShadow: "0 1px 4px rgba(232,118,58,.3)"
-                            }}
-                          >
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-                            Get Directions
-                          </a>
-                          <button
-                            onClick={() => {
-                              const text = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-                              navigator.clipboard.writeText(text);
-                              setCoordsCopied(true);
-                              setTimeout(() => setCoordsCopied(false), 2000);
-                            }}
-                            style={{
-                              display: "inline-flex", alignItems: "center", gap: 5,
-                              fontSize: 11, fontWeight: 600, padding: "5px 11px",
-                              borderRadius: 7, border: "1px solid var(--border)",
-                              background: coordsCopied ? "#16a34a" : "#f5f5f5",
-                              color: coordsCopied ? "#fff" : "var(--navy)",
-                              cursor: "pointer", transition: "all .2s"
-                            }}
-                          >
-                            {coordsCopied
-                              ? <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!</>
-                              : <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy Location</>
-                            }
-                          </button>
+                          {/* Single "Get Directions" — GMB link if available, GPS coords as fallback */}
+                          {directionsHref && (
+                            <a
+                              href={directionsHref}
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{
+                                display: "inline-flex", alignItems: "center", gap: 6,
+                                background: "var(--orange)", color: "#fff",
+                                fontSize: 11, fontWeight: 700, padding: "5px 11px",
+                                borderRadius: 7, textDecoration: "none",
+                                boxShadow: "0 1px 4px rgba(232,118,58,.3)"
+                              }}
+                            >
+                              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                              Get Directions
+                            </a>
+                          )}
+                          {/* Copy coords */}
+                          {hasCoords && (
+                            <button
+                              onClick={() => {
+                                const text = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                                navigator.clipboard.writeText(text);
+                                setCoordsCopied(true);
+                                setTimeout(() => setCoordsCopied(false), 2000);
+                              }}
+                              style={{
+                                display: "inline-flex", alignItems: "center", gap: 5,
+                                fontSize: 11, fontWeight: 600, padding: "5px 11px",
+                                borderRadius: 7, border: "1px solid var(--border)",
+                                background: coordsCopied ? "#16a34a" : "#f5f5f5",
+                                color: coordsCopied ? "#fff" : "var(--navy)",
+                                cursor: "pointer", transition: "all .2s"
+                              }}
+                            >
+                              {coordsCopied
+                                ? <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg> Copied!</>
+                                : <><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy Coords</>
+                              }
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <div
@@ -575,6 +584,28 @@ export default function ListingDetailPage() {
                 </div>
               )}
 
+              {listing.googleMapLink && (
+                <div className={styles.infoRow}>
+                  <div className={styles.infoIcon}>🗺️</div>
+                  <div>
+                    <div className={styles.infoLabel}>Google Maps</div>
+                    <div className={styles.infoVal}>
+                      <a
+                        href={listing.googleMapLink}
+                        target="_blank" rel="noreferrer"
+                        style={{
+                          display: "inline-flex", alignItems: "center", gap: 5,
+                          color: "#1a73e8", fontWeight: 700, fontSize: 12,
+                          textDecoration: "none"
+                        }}
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 14 8 14s8-8.75 8-14a8 8 0 0 0-8-8z"/></svg>
+                        View on Google Maps
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              )}
               {listing.website && (
                 <div className={styles.infoRow}>
                   <div className={styles.infoIcon}>🌐</div>

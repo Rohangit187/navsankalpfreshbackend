@@ -1,24 +1,21 @@
 /**
- * payment.v2.controller.js — PhonePe Official Node.js SDK (pg-sdk-node)
+ * payment.v2.controller.js — Razorpay payment gateway
  *
- * Credentials needed (different from v1 manual approach):
- *   PHONEPE_CLIENT_ID=<your_client_id>
- *   PHONEPE_CLIENT_SECRET=<your_client_secret>
- *   PHONEPE_CLIENT_VERSION=<your_client_version>   (integer, e.g. 1)
- *   PHONEPE_ENV=SANDBOX   or   PRODUCTION
+ * Required env vars:
+ *   RAZORPAY_KEY_ID=rzp_test_xxxx      (test) or rzp_live_xxxx (prod)
+ *   RAZORPAY_KEY_SECRET=xxxx
  *
- * To switch from v1 → v2 in payment.routes.js, change only:
- *   require('../controllers/payment.controller')
- *   →  require('../controllers/payment.v2.controller')
- *
- * All exported function names are identical to v1 — no other changes needed.
- *
- * Install SDK first:
- *   npm install @phonepe-pg/pg-sdk-node
+ * Flow:
+ *   1. Frontend calls POST /payments/initiate → backend creates Razorpay order
+ *   2. Frontend opens Razorpay checkout modal with orderId
+ *   3. On success, frontend calls POST /payments/callback with razorpay signature
+ *   4. Backend verifies HMAC signature and creates the listing
  */
 
 const { randomUUID } = require("crypto");
+const crypto = require("crypto");
 const mongoose = require("mongoose");
+const Razorpay = require("razorpay");
 const Payment = require("../models/Payment");
 const PendingListing = require("../models/PendingListing");
 const Plan = require("../models/Plan");
@@ -28,68 +25,19 @@ const User = require("../models/User");
 const { mail } = require("../config/email");
 const { uploadToStorage } = require("../middleware/upload");
 
-// ── PhonePe SDK bootstrap ──────────────────────────────────
-// ┌─ SANDBOX ────────────────────────────────────────────────
-// │  PHONEPE_CLIENT_ID=<sandbox_client_id>
-// │  PHONEPE_CLIENT_SECRET=<sandbox_client_secret>
-// │  PHONEPE_CLIENT_VERSION=1
-// │  PHONEPE_ENV=SANDBOX
-// │
-// ├─ PRODUCTION ─────────────────────────────────────────────
-// │  PHONEPE_CLIENT_ID=<live_client_id>
-// │  PHONEPE_CLIENT_SECRET=<live_client_secret>
-// │  PHONEPE_CLIENT_VERSION=1
-// │  PHONEPE_ENV=PRODUCTION
-// └──────────────────────────────────────────────────────────
-let StandardCheckoutClient, Env, StandardCheckoutPayRequest, MetaInfo;
-try {
-  const sdk = require("@phonepe-pg/pg-sdk-node");
-  ({ StandardCheckoutClient, Env, StandardCheckoutPayRequest, MetaInfo } = sdk);
-} catch (e) {
-  console.error(
-    "[PhonePe SDK] @phonepe-pg/pg-sdk-node not installed. Run: npm install @phonepe-pg/pg-sdk-node",
-  );
-  process.exit(1);
-}
-
-const CLIENT_ID = process.env.PHONEPE_CLIENT_ID;
-const CLIENT_SECRET = process.env.PHONEPE_CLIENT_SECRET;
-const CLIENT_VERSION = Number(process.env.PHONEPE_CLIENT_VERSION) || 1;
-const PHONEPE_ENV =
-  process.env.PHONEPE_ENV === "PRODUCTION" ? Env.PRODUCTION : Env.SANDBOX;
-
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3000";
-const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:5000";
 
-if (!CLIENT_ID || !CLIENT_SECRET) {
-  console.error(
-    "[PhonePe SDK] PHONEPE_CLIENT_ID and PHONEPE_CLIENT_SECRET must be set in .env",
-  );
+// ── Razorpay client ────────────────────────────────────────
+if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+  console.warn("[Razorpay] RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be set in .env");
 }
-
-// Lazily initialise client so missing env doesn't crash unrelated routes
-let _client = null;
-const getClient = () => {
-  if (!_client) {
-    _client = StandardCheckoutClient.getInstance(
-      CLIENT_ID,
-      CLIENT_SECRET,
-      CLIENT_VERSION,
-      PHONEPE_ENV,
-    );
-  }
-  return _client;
-};
+const razorpay = new Razorpay({
+  key_id:     process.env.RAZORPAY_KEY_ID     || "",
+  key_secret: process.env.RAZORPAY_KEY_SECRET || "",
+});
 
 // ── Helper ─────────────────────────────────────────────────
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
-
-// ──────────────────────────────────────────────────────────
-// The following functions are IDENTICAL to v1 — no PhonePe calls
-// (captureLead, getPending, selectPlan, saveListingDetails,
-//  adminGetPendingLeads, markContacted, _convertToListing)
-// Only initiatePayment, paymentCallback, checkPaymentStatus differ.
-// ──────────────────────────────────────────────────────────
 
 // ── POST /api/payments/pending ────────────────────────────
 const captureLead = async (req, res) => {
@@ -123,7 +71,7 @@ const getPending = async (req, res) => {
     if (!isValidId(id))
       return res.status(400).json({ error: "Invalid application ID" });
     const doc = await PendingListing.findById(id)
-      .select("_id stage user plan listingData phonepeTransactionId")
+      .select("_id stage user plan listingData razorpayOrderId")
       .lean();
     if (!doc) return res.status(404).json({ error: "Application not found" });
     if (doc.user && req.user && String(doc.user) !== String(req.user._id)) {
@@ -132,7 +80,7 @@ const getPending = async (req, res) => {
     res.json({
       pendingId: doc._id,
       stage: doc.stage,
-      txnId: doc.phonepeTransactionId || null,
+      txnId: doc.razorpayOrderId || null,
     });
   } catch (err) {
     console.error("getPending error:", err.message);
@@ -158,7 +106,13 @@ const selectPlan = async (req, res) => {
     if (!doc) return res.status(404).json({ error: "Application not found" });
     if (doc.stage === "completed")
       return res.status(400).json({ error: "Payment already completed" });
-    if (doc.user && req.user && String(doc.user) !== String(req.user._id)) {
+    // Only block cross-user access once payment has been initiated (money involved).
+    // Before that, allow a logged-in user to claim / re-claim the pending session.
+    if (
+      doc.stage === "payment_initiated" &&
+      doc.user && req.user &&
+      String(doc.user) !== String(req.user._id)
+    ) {
       return res.status(403).json({ error: "Access denied" });
     }
     doc.plan = plan._id;
@@ -236,350 +190,224 @@ const saveListingDetails = async (req, res) => {
   }
 };
 
-// ── POST /api/payments/initiate — SDK version ────────────
+// ── POST /api/payments/initiate — Razorpay ───────────────
 const initiatePayment = async (req, res) => {
   try {
     const { pendingId, couponCode } = req.body;
-    if (!pendingId || !isValidId(pendingId)) {
+    if (!pendingId || !isValidId(pendingId))
       return res.status(400).json({ error: "Valid pendingId is required" });
-    }
 
     const pending = await PendingListing.findById(pendingId).populate("plan");
-    if (!pending)
-      return res.status(404).json({ error: "Application not found" });
+    if (!pending) return res.status(404).json({ error: "Application not found" });
     if (pending.stage === "completed")
-      return res
-        .status(400)
-        .json({ error: "Payment already completed for this application" });
+      return res.status(400).json({ error: "Payment already completed for this application" });
     if (!pending.plan)
-      return res
-        .status(400)
-        .json({ error: "No plan selected. Go back and select a plan." });
-    if (
-      pending.user &&
-      req.user &&
-      String(pending.user) !== String(req.user._id)
-    ) {
+      return res.status(400).json({ error: "No plan selected. Go back and select a plan." });
+    if (pending.user && req.user && String(pending.user) !== String(req.user._id))
       return res.status(403).json({ error: "Access denied" });
-    }
 
     const ld = pending.listingData;
-    if (!ld)
-      return res
-        .status(400)
-        .json({
-          error:
-            "Business details not submitted yet. Please go back to step 2.",
-        });
-    if (!ld.name?.trim())
-      return res
-        .status(400)
-        .json({ error: "Business name missing in saved details." });
-    if (!ld.phone?.trim())
-      return res
-        .status(400)
-        .json({ error: "Business phone missing in saved details." });
-    if (!ld.category)
-      return res
-        .status(400)
-        .json({ error: "Business category missing in saved details." });
+    if (!ld)        return res.status(400).json({ error: "Business details not submitted yet. Please go back to step 2." });
+    if (!ld.name?.trim())  return res.status(400).json({ error: "Business name missing in saved details." });
+    if (!ld.phone?.trim()) return res.status(400).json({ error: "Business phone missing in saved details." });
+    if (!ld.category)      return res.status(400).json({ error: "Business category missing in saved details." });
 
     const userId = pending.user || req.user?._id;
-    const plan = pending.plan;
+    const plan   = pending.plan;
 
     let finalAmount = plan.discountedPrice;
     let discountAmt = 0;
-    let couponUsed = null;
+    let couponUsed  = null;
 
     if (couponCode) {
-      const coupon = await Coupon.findOne({
-        code: couponCode.toUpperCase(),
-        isActive: true,
-      });
+      const coupon = await Coupon.findOne({ code: couponCode.toUpperCase(), isActive: true });
       if (coupon) {
-        const expired = coupon.expiresAt && new Date() > coupon.expiresAt;
-        const limitHit =
-          coupon.usageLimit && coupon.usedCount >= coupon.usageLimit;
+        const expired  = coupon.expiresAt && new Date() > coupon.expiresAt;
+        const limitHit = coupon.usageLimit && coupon.usedCount >= coupon.usageLimit;
         if (!expired && !limitHit) {
-          discountAmt =
-            coupon.discountType === "percent"
-              ? Math.min(
-                  Math.round((finalAmount * coupon.discountValue) / 100),
-                  coupon.maxDiscount || Infinity,
-                )
-              : coupon.discountValue;
+          discountAmt = coupon.discountType === "percent"
+            ? Math.min(Math.round((finalAmount * coupon.discountValue) / 100), coupon.maxDiscount || Infinity)
+            : coupon.discountValue;
           discountAmt = Math.min(discountAmt, finalAmount);
-          finalAmount = finalAmount - discountAmt;
-          couponUsed = coupon.code;
+          finalAmount -= discountAmt;
+          couponUsed   = coupon.code;
         }
       }
     }
 
     if (finalAmount < 0) finalAmount = 0;
 
-    const merchantOrderId = `NS_${Date.now()}_${randomUUID().slice(0, 8).toUpperCase()}`;
-    const amountPaise = Math.round(finalAmount * 100);
-    const redirectUrl = `${FRONTEND_URL}/payment-status?txn=${merchantOrderId}`;
-
-    // ── Build SDK request ─────────────────────────────────
-    const metaInfo = MetaInfo.builder()
-      .udf1(String(pendingId))
-      .udf2(String(plan._id))
-      .udf3(userId ? String(userId) : "guest")
-      .build();
-
-    const payRequest = StandardCheckoutPayRequest.builder()
-      .merchantOrderId(merchantOrderId)
-      .amount(amountPaise)
-      .redirectUrl(redirectUrl)
-      .metaInfo(metaInfo)
-      .build();
-
-    const sdkResponse = await getClient().pay(payRequest);
-
-    const redirectLink = sdkResponse?.redirectUrl;
-    if (!redirectLink) {
-      console.error("[PhonePe SDK] No redirectUrl in response:", sdkResponse);
-      return res
-        .status(500)
-        .json({ error: "Payment gateway error. Please try again." });
+    // Free plan — create listing directly without payment gateway
+    if (finalAmount === 0) {
+      const mockPayment = await Payment.create({
+        user: userId, pendingListing: pending._id, plan: plan._id,
+        originalAmount: plan.discountedPrice, discountAmount: discountAmt,
+        amount: 0, merchantTransactionId: `FREE_${Date.now()}`,
+        coupon: couponUsed, status: "paid", paidAt: new Date(),
+        description: `Free Listing — ${plan.name}`,
+      });
+      await _convertToListing(pending, mockPayment);
+      if (couponUsed) {
+        await Coupon.findOneAndUpdate({ code: couponUsed },
+          { $inc: { usedCount: 1 }, ...(userId ? { $addToSet: { usedBy: userId } } : {}) });
+      }
+      return res.json({ free: true });
     }
 
-    // Create payment record
+    // Create Razorpay order
+    const receipt = `NS_${Date.now()}_${randomUUID().slice(0, 8).toUpperCase()}`;
+    const order = await razorpay.orders.create({
+      amount:   Math.round(finalAmount * 100),
+      currency: "INR",
+      receipt,
+      notes: {
+        pendingId: String(pendingId),
+        planId:    String(plan._id),
+        userId:    userId ? String(userId) : "guest",
+      },
+    });
+
+    // Save payment record
     await Payment.create({
-      user: userId,
-      pendingListing: pending._id,
-      plan: plan._id,
-      originalAmount: plan.discountedPrice,
-      discountAmount: discountAmt,
-      amount: finalAmount,
-      merchantTransactionId: merchantOrderId,
-      coupon: couponUsed,
-      status: "created",
+      user: userId, pendingListing: pending._id, plan: plan._id,
+      originalAmount: plan.discountedPrice, discountAmount: discountAmt,
+      amount: finalAmount, merchantTransactionId: order.id,
+      coupon: couponUsed, status: "created",
       description: `Premium Listing — ${plan.name}`,
     });
 
-    // Two-step update (MongoDB restriction: can't $set array elem + $push same array in one op)
+    // Mark pending as payment_initiated
     const now = new Date();
-    await PendingListing.findByIdAndUpdate(
-      pending._id,
-      {
-        $set: {
-          "paymentAttempts.$[elem].outcome": "abandoned",
-          "paymentAttempts.$[elem].resolvedAt": now,
-        },
-      },
-      { arrayFilters: [{ "elem.outcome": "pending" }] },
-    );
-
     await PendingListing.findByIdAndUpdate(pending._id, {
       $set: {
-        stage: "payment_initiated",
-        phonepeTransactionId: merchantOrderId,
-        paymentAmount: finalAmount,
+        "paymentAttempts.$[elem].outcome": "abandoned",
+        "paymentAttempts.$[elem].resolvedAt": now,
       },
-      $push: {
-        paymentAttempts: {
-          txnId: merchantOrderId,
-          initiatedAt: now,
-          amount: finalAmount,
-          outcome: "pending",
-        },
-      },
+    }, { arrayFilters: [{ "elem.outcome": "pending" }] });
+
+    await PendingListing.findByIdAndUpdate(pending._id, {
+      $set: { stage: "payment_initiated", razorpayOrderId: order.id, paymentAmount: finalAmount },
+      $push: { paymentAttempts: { txnId: order.id, initiatedAt: now, amount: finalAmount, outcome: "pending" } },
       $inc: { paymentAttemptCount: 1 },
     });
 
     res.json({
-      success: true,
-      redirectUrl: redirectLink,
-      merchantTransactionId: merchantOrderId,
+      success:               true,
+      orderId:               order.id,
+      amount:                order.amount,
+      currency:              order.currency,
+      keyId:                 process.env.RAZORPAY_KEY_ID,
+      merchantTransactionId: order.id,
+      prefill: {
+        name:    pending.leadName  || "",
+        email:   pending.leadEmail || "",
+        contact: pending.leadPhone ? `+91${pending.leadPhone}` : "",
+      },
     });
   } catch (err) {
-    console.error("[PhonePe SDK] initiate error:", err?.message || err);
-    res
-      .status(500)
-      .json({
-        error: err?.message || "Payment initiation failed. Please try again.",
-      });
+    console.error("[Razorpay] initiate error:", err?.message || err);
+    res.status(500).json({ error: err?.message || "Payment initiation failed. Please try again." });
   }
 };
 
-// ── POST /api/payments/callback — SDK version ────────────
-// PhonePe posts a base64-encoded JSON to this URL after payment
+// ── POST /api/payments/callback — Razorpay signature verify
+// Called by the FRONTEND after Razorpay modal success
 const paymentCallback = async (req, res) => {
   try {
-    const { response } = req.body;
-    if (!response) return res.status(400).send("No response");
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature)
+      return res.status(400).json({ error: "Missing Razorpay payment details" });
 
-    // Verify using SDK
-    let decoded;
-    try {
-      const verified = await getClient().verifyCallback(req.headers, response);
-      decoded = verified;
-    } catch (_) {
-      // If SDK verification fails, fall back to manual decode (still process — PhonePe docs say always 200)
-      console.warn(
-        "[PhonePe SDK] Callback verification failed — processing anyway",
-      );
-      decoded = JSON.parse(Buffer.from(response, "base64").toString("utf8"));
-    }
+    // Verify HMAC-SHA256 signature (timing-safe comparison prevents timing attacks)
+    const body     = `${razorpay_order_id}|${razorpay_payment_id}`;
+    const expected = crypto.createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || "")
+      .update(body).digest("hex");
+    const expectedBuf  = Buffer.from(expected);
+    const signatureBuf = Buffer.from(razorpay_signature);
+    const sigValid = expectedBuf.length === signatureBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, signatureBuf);
+    if (!sigValid)
+      return res.status(400).json({ error: "Invalid payment signature" });
 
-    const merchantId =
-      decoded?.data?.merchantTransactionId || decoded?.merchantOrderId;
-    if (!merchantId) return res.status(200).send("ok");
+    const payment = await Payment.findOne({ merchantTransactionId: razorpay_order_id });
+    if (!payment) return res.status(404).json({ error: "Payment record not found" });
 
-    const payment = await Payment.findOne({
-      merchantTransactionId: merchantId,
-    });
-    if (!payment) {
-      console.error("Callback: payment not found for txn:", merchantId);
-      return res.status(200).send("ok");
-    }
+    if (payment.status === "paid") return res.json({ success: true });
 
-    if (payment.status === "paid" || payment.status === "failed") {
-      return res.status(200).send("ok");
-    }
-
-    const success =
-      decoded?.code === "PAYMENT_SUCCESS" || decoded?.state === "COMPLETED";
-    payment.status = success ? "paid" : "failed";
-    payment.phonepeResponse = decoded;
-    payment.phonepePaymentId =
-      decoded?.data?.transactionId || decoded?.transactionId || null;
-    if (success) payment.paidAt = new Date();
+    payment.status           = "paid";
+    payment.gatewayPaymentId = razorpay_payment_id;
+    payment.gatewayResponse  = { razorpay_order_id, razorpay_payment_id, razorpay_signature };
+    payment.paidAt           = new Date();
     await payment.save();
 
-    const pending = await PendingListing.findById(
-      payment.pendingListing,
-    ).populate("plan");
-    if (!pending) return res.status(200).send("ok");
-
-    if (success && pending.stage !== "completed") {
+    const pending = await PendingListing.findById(payment.pendingListing).populate("plan");
+    if (pending && pending.stage !== "completed") {
       await _convertToListing(pending, payment);
       if (payment.coupon) {
-        await Coupon.findOneAndUpdate(
-          { code: payment.coupon },
-          {
-            $inc: { usedCount: 1 },
-            ...(payment.user ? { $addToSet: { usedBy: payment.user } } : {}),
-          },
-        );
+        await Coupon.findOneAndUpdate({ code: payment.coupon }, {
+          $inc: { usedCount: 1 },
+          ...(payment.user ? { $addToSet: { usedBy: payment.user } } : {}),
+        });
       }
-    } else if (!success) {
-      await PendingListing.findByIdAndUpdate(
-        pending._id,
-        {
-          stage: "payment_failed",
-          paymentStatus: "failed",
-          paymentResponse: decoded,
-          $set: {
-            "paymentAttempts.$[elem].outcome": "failed",
-            "paymentAttempts.$[elem].resolvedAt": new Date(),
-          },
-        },
-        { arrayFilters: [{ "elem.txnId": payment.merchantTransactionId }] },
-      );
     }
 
-    res.status(200).send("ok");
+    await PendingListing.findByIdAndUpdate(payment.pendingListing, {
+      $set: {
+        "paymentAttempts.$[elem].outcome":    "paid",
+        "paymentAttempts.$[elem].resolvedAt": new Date(),
+      },
+    }, { arrayFilters: [{ "elem.txnId": razorpay_order_id }] });
+
+    res.json({ success: true });
   } catch (err) {
-    console.error("PhonePe SDK callback error:", err.message);
-    res.status(200).send("ok");
+    console.error("[Razorpay] callback error:", err.message);
+    res.status(500).json({ error: "Payment verification failed" });
   }
 };
 
-// ── GET /api/payments/status/:txnId — SDK version ────────
+// ── GET /api/payments/status/:txnId — poll by Razorpay orderId
 const checkPaymentStatus = async (req, res) => {
   try {
     const { txnId } = req.params;
-    if (!txnId)
-      return res.status(400).json({ error: "Transaction ID required" });
+    if (!txnId) return res.status(400).json({ error: "Transaction ID required" });
 
     const payment = await Payment.findOne({ merchantTransactionId: txnId });
-    if (!payment)
-      return res.status(404).json({ error: "Payment record not found" });
+    if (!payment) return res.status(404).json({ error: "Payment record not found" });
 
     if (payment.status === "paid") {
-      const pending = await PendingListing.findById(
-        payment.pendingListing,
-      ).select("listing stage");
+      const pending = await PendingListing.findById(payment.pendingListing).select("listing stage");
       return res.json({ status: "paid", listing: pending?.listing || null });
     }
-    if (payment.status === "failed") {
+    if (payment.status === "failed")
       return res.json({ status: "failed", listing: null });
-    }
 
-    // Poll PhonePe via SDK
-    let statusRes = null;
+    // Cross-check with Razorpay (for cases where callback was missed)
     try {
-      statusRes = await getClient().getOrderStatus(txnId);
-    } catch (e) {
-      console.error("[PhonePe SDK] status check error:", e.message);
-    }
-
-    const state = statusRes?.state; // 'COMPLETED' | 'FAILED' | 'PENDING'
-    const code = statusRes?.code; // 'PAYMENT_SUCCESS' | etc.
-
-    const isSuccess = state === "COMPLETED" || code === "PAYMENT_SUCCESS";
-    const isFailed =
-      state === "FAILED" ||
-      (code &&
-        code !== "PAYMENT_SUCCESS" &&
-        code !== "PAYMENT_PENDING" &&
-        state !== "PENDING");
-
-    if (isSuccess && payment.status !== "paid") {
-      payment.status = "paid";
-      payment.phonepeResponse = statusRes;
-      payment.paidAt = new Date();
-      await payment.save();
-
-      const pending = await PendingListing.findById(
-        payment.pendingListing,
-      ).populate("plan");
-      if (pending && pending.stage !== "completed") {
-        await _convertToListing(pending, payment);
-        if (payment.coupon) {
-          await Coupon.findOneAndUpdate(
-            { code: payment.coupon },
-            {
+      const order = await razorpay.orders.fetch(txnId);
+      if (order.status === "paid") {
+        payment.status = "paid";
+        payment.paidAt = new Date();
+        await payment.save();
+        const pending = await PendingListing.findById(payment.pendingListing).populate("plan");
+        if (pending && pending.stage !== "completed") {
+          await _convertToListing(pending, payment);
+          if (payment.coupon) {
+            await Coupon.findOneAndUpdate({ code: payment.coupon }, {
               $inc: { usedCount: 1 },
               ...(payment.user ? { $addToSet: { usedBy: payment.user } } : {}),
-            },
-          );
+            });
+          }
         }
+        const updated = await PendingListing.findById(payment.pendingListing).select("listing");
+        return res.json({ status: "paid", listing: updated?.listing || null });
       }
-      const updatedPending = await PendingListing.findById(
-        payment.pendingListing,
-      ).select("listing");
-      return res.json({
-        status: "paid",
-        listing: updatedPending?.listing || null,
-      });
-    }
-
-    if (isFailed) {
-      payment.status = "failed";
-      payment.phonepeResponse = statusRes;
-      await payment.save();
-      await PendingListing.findByIdAndUpdate(
-        payment.pendingListing,
-        {
-          stage: "payment_failed",
-          paymentStatus: "failed",
-          $set: {
-            "paymentAttempts.$[elem].outcome": "failed",
-            "paymentAttempts.$[elem].resolvedAt": new Date(),
-          },
-        },
-        { arrayFilters: [{ "elem.txnId": payment.merchantTransactionId }] },
-      );
-      return res.json({ status: "failed", listing: null });
+    } catch (e) {
+      console.error("[Razorpay] order fetch error:", e.message);
     }
 
     res.json({ status: payment.status, listing: null });
   } catch (err) {
-    console.error("checkPaymentStatus SDK error:", err.message);
+    console.error("[Razorpay] checkPaymentStatus error:", err.message);
     res.status(500).json({ error: err.message });
   }
 };
@@ -620,6 +448,7 @@ async function _convertToListing(pending, payment) {
       email: data.email || "",
       website: data.website || "",
       whatsapp: data.whatsapp || "",
+      googleMapLink: data.googleMapLink || "",
       address: data.address || {},
       location: data.location || {
         type: "Point",
@@ -645,7 +474,7 @@ async function _convertToListing(pending, payment) {
         paymentStatus: "paid",
         paidAt: new Date(),
         listing: listing._id,
-        paymentResponse: payment.phonepeResponse,
+        paymentResponse: payment.gatewayResponse,
         $set: {
           "paymentAttempts.$[elem].outcome": "paid",
           "paymentAttempts.$[elem].resolvedAt": new Date(),

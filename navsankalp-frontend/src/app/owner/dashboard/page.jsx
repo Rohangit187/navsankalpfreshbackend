@@ -551,14 +551,18 @@ export default function OwnerDashboard() {
                       {l.subcategory} · {l.address?.city}
                     </div>
                     <div style={{ display: "flex", gap: 6, marginTop: 4, flexWrap: "wrap" }}>
-                      {l.isApproved ? (
+                      {/* Status badge — 4 distinct states */}
+                      {l.isEdited ? (
+                        <span className="badge badge-orange">✏️ Edit pending review</span>
+                      ) : l.isApproved && !l.rejectionReason ? (
                         <span className="badge badge-green">✓ Approved</span>
+                      ) : l.isApproved && l.rejectionReason ? (
+                        <span className="badge badge-orange">✓ Live · Edit rejected</span>
                       ) : l.rejectionReason ? (
                         <span className="badge badge-red">❌ Rejected</span>
                       ) : (
                         <span className="badge badge-orange">⏳ Pending Approval</span>
                       )}
-                      {l.isEdited && !l.isApproved && <span className="badge badge-orange">✏️ Changes pending</span>}
                       <span className="badge badge-blue">{l.viewCount || 0} views</span>
                       {l.rating > 0 && <span className="badge badge-blue">★ {l.rating?.toFixed(1)}</span>}
                       {l.plan === 'premium' && <span className="badge badge-green">✓ Premium (Lifetime)</span>}
@@ -566,56 +570,51 @@ export default function OwnerDashboard() {
                     </div>
 
                     {/* ── Rejection notice + action panel ── */}
-                    {!l.isApproved && l.rejectionReason && (
+                    {l.rejectionReason && (
                       <div style={{ marginTop: 10, background: "#fff1f1", border: "1.5px solid #fca5a5", borderRadius: 10, padding: "10px 14px" }}>
-                        <div style={{ fontSize: 12, color: "#7f1d1d", fontWeight: 700, marginBottom: 4 }}>
-                          {l.isEdited ? "⚠️ Your recent changes were rejected" : "❌ Listing rejected"}
-                        </div>
-                        <div style={{ fontSize: 11, color: "#991b1b", marginBottom: 10 }}>
-                          <strong>Admin reason:</strong> {l.rejectionReason}
-                        </div>
-
-                        {l.isEdited ? (
-                          /* Re-edit was rejected: two choices */
-                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                            <button
-                              onClick={() => handleWithdrawEdit(l._id)}
-                              disabled={withdrawingId === l._id}
-                              style={{ padding: "7px 14px", borderRadius: 8, border: "1.5px solid #dc2626", background: "#fff", color: "#dc2626", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
-                            >
-                              {withdrawingId === l._id ? "Withdrawing…" : "↩ Withdraw Changes"}
-                            </button>
-                            <button
-                              onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}
-                              style={{ padding: "7px 14px", borderRadius: 8, border: "1.5px solid #f59e0b", background: "#fffbeb", color: "#92400e", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
-                            >
-                              ✏️ Fix Changes
-                            </button>
-                            <button
-                              onClick={() => handleResubmit(l._id)}
-                              disabled={resubmittingId === l._id}
-                              style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: "#1B3A6B", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
-                            >
-                              {resubmittingId === l._id ? "Resubmitting…" : "🔄 Resubmit As-Is"}
-                            </button>
-                          </div>
+                        {l.isApproved ? (
+                          /* Re-edit rejection — listing is still live with old data */
+                          <>
+                            <div style={{ fontSize: 12, color: "#7f1d1d", fontWeight: 700, marginBottom: 4 }}>
+                              ⚠️ Your recent changes were not approved
+                            </div>
+                            <div style={{ fontSize: 11, color: "#991b1b", marginBottom: 10 }}>
+                              <strong>Reason:</strong> {l.rejectionReason} · Your listing is still live with the previously approved data.
+                            </div>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                              <button
+                                onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}
+                                style={{ padding: "7px 14px", borderRadius: 8, border: "none", background: "#E8763A", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                              >
+                                ✏️ Edit &amp; Try Again
+                              </button>
+                            </div>
+                          </>
                         ) : (
-                          /* First-time rejection: fix and resubmit */
-                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                            <button
-                              onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}
-                              style={{ padding: "7px 16px", borderRadius: 8, border: "none", background: "#E8763A", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
-                            >
-                              ✏️ Fix & Resubmit
-                            </button>
-                            <button
-                              onClick={() => handleResubmit(l._id)}
-                              disabled={resubmittingId === l._id}
-                              style={{ padding: "7px 14px", borderRadius: 8, border: "1.5px solid #6b7280", background: "#fff", color: "#6b7280", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
-                            >
-                              {resubmittingId === l._id ? "Resubmitting…" : "🔄 Resubmit As-Is"}
-                            </button>
-                          </div>
+                          /* First-time rejection — listing is not live */
+                          <>
+                            <div style={{ fontSize: 12, color: "#7f1d1d", fontWeight: 700, marginBottom: 4 }}>
+                              ❌ Listing rejected
+                            </div>
+                            <div style={{ fontSize: 11, color: "#991b1b", marginBottom: 10 }}>
+                              <strong>Admin reason:</strong> {l.rejectionReason}
+                            </div>
+                            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                              <button
+                                onClick={() => router.push(`/owner/listings/new?edit=${l._id}`)}
+                                style={{ padding: "7px 16px", borderRadius: 8, border: "none", background: "#E8763A", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                              >
+                                ✏️ Fix &amp; Resubmit
+                              </button>
+                              <button
+                                onClick={() => handleResubmit(l._id)}
+                                disabled={resubmittingId === l._id}
+                                style={{ padding: "7px 14px", borderRadius: 8, border: "1.5px solid #6b7280", background: "#fff", color: "#6b7280", fontWeight: 700, fontSize: 12, cursor: "pointer" }}
+                              >
+                                {resubmittingId === l._id ? "Resubmitting…" : "🔄 Resubmit As-Is"}
+                              </button>
+                            </div>
+                          </>
                         )}
                       </div>
                     )}

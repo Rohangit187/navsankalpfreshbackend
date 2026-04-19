@@ -463,31 +463,27 @@ const updateListing = async (req, res) => {
       req.body.subcategory = req.body.subcategories[0]
     }
 
-    // Owner editing an approved listing → send back to pending + capture diff
+    // Owner editing an already-approved listing:
+    // Store the full new payload as a pending edit — DON'T touch live fields or isApproved.
+    // The listing stays visible in search with the old approved data until admin reviews.
     if (!isAdmin && listing.isApproved) {
-      const diff = {}
-      const textFields = ['name', 'category', 'subcategory', 'phone', 'altPhone', 'email', 'website', 'whatsapp', 'description']
-      textFields.forEach(f => {
-        const newVal = req.body[f]
-        if (newVal !== undefined && String(newVal) !== String(listing[f] || '')) {
-          diff[f] = { before: listing[f] || '', after: newVal }
-        }
-      })
-      if (req.body.address) {
-        const a = listing.address || {}
-        const b = req.body.address
-        if (JSON.stringify(a) !== JSON.stringify(b))
-          diff.address = { before: a, after: b }
-      }
-      if (req.body.tags) {
-        const before = (listing.tags || []).join(', ')
-        const after  = (Array.isArray(req.body.tags) ? req.body.tags : [req.body.tags]).join(', ')
-        if (before !== after) diff.tags = { before, after }
-      }
-      req.body.isApproved = false
-      req.body.isEdited   = true
-      req.body.verified   = false
-      req.body.editDiff   = Object.keys(diff).length ? diff : null
+      const pending = {}
+      const editableFields = [
+        'name', 'category', 'subcategory', 'subcategories', 'description', 'tags',
+        'phone', 'altPhone', 'email', 'website', 'whatsapp', 'googleMapLink',
+        'address', 'location', 'hours',
+        'bookingEnabled', 'homeVisit', 'bookingDuration', 'bookingAdvance',
+      ]
+      editableFields.forEach(f => { if (req.body[f] !== undefined) pending[f] = req.body[f] })
+      if (req.body.photos !== undefined) pending.photos = req.body.photos
+
+      listing.isEdited        = true
+      listing.editDiff        = { pending }
+      listing.rejectionReason = null  // clear any prior edit-rejection notice
+      // isApproved stays true — listing remains live with old data
+      await listing.save()
+      await invalidateListingCache(req.params.id)
+      return res.json({ listing, pendingEdit: true })
     }
 
     Object.assign(listing, req.body)
@@ -730,28 +726,20 @@ const suggestListings = async (req, res) => {
 }
 
 // PUT /api/listings/:id/withdraw-edit
-// Owner withdraws their pending re-edit — restores the approved version using editDiff.before
+// Owner withdraws their pending re-edit — live data was never changed, so just discard the pending edit
 const withdrawEdit = async (req, res) => {
   try {
     const listing = await Listing.findOne({ _id: req.params.id, owner: req.user._id, isDeleted: false })
     if (!listing) return res.status(404).json({ error: 'Listing not found' })
     if (!listing.isEdited) return res.status(400).json({ error: 'No pending edit to withdraw' })
 
-    // Restore each field to its before-value from the diff
-    if (listing.editDiff) {
-      for (const [field, { before }] of Object.entries(listing.editDiff)) {
-        listing[field] = before
-      }
-    }
-    listing.isApproved      = true
     listing.isEdited        = false
     listing.editDiff        = null
     listing.rejectionReason = null
-    listing.verified        = true
     await listing.save()
     await invalidateListingCache(listing._id)
 
-    res.json({ listing, message: 'Changes withdrawn — your listing is live again' })
+    res.json({ listing, message: 'Changes withdrawn — your listing continues to show the approved version' })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }

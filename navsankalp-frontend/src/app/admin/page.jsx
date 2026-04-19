@@ -79,7 +79,7 @@ export default function AdminPage() {
   const [freeListingForm, setFreeListingForm]   = useState({
     ownerPhone: "", ownerEmail: "",
     name: "", category: "", subcategories: [],
-    phone: "", altPhone: "", email: "", website: "", whatsapp: "",
+    phone: "", altPhone: "", email: "", website: "", whatsapp: "", googleMapLink: "",
     description: "", tags: "",
     address: { line1: "", line2: "", city: "", state: "", pincode: "" },
   });
@@ -520,7 +520,7 @@ export default function AdminPage() {
       setFreeListingModal(false);
       setFreeListingPhotos([]);
       setFreePinCoords(null);
-      setFreeListingForm({ ownerPhone: "", ownerEmail: "", name: "", category: "", subcategories: [], phone: "", altPhone: "", email: "", website: "", whatsapp: "", description: "", tags: "", address: { line1: "", line2: "", city: "", state: "", pincode: "" } });
+      setFreeListingForm({ ownerPhone: "", ownerEmail: "", name: "", category: "", subcategories: [], phone: "", altPhone: "", email: "", website: "", whatsapp: "", googleMapLink: "", description: "", tags: "", address: { line1: "", line2: "", city: "", state: "", pincode: "" } });
       fetchListings(1);
     } catch (err) { toast.error(err.message || "Failed to create listing"); }
     finally { setFreeListingLoading(false); }
@@ -924,6 +924,9 @@ export default function AdminPage() {
                       </div>
                       <div style={{ gridColumn:"1/-1" }}><label style={lbl}>Website</label>
                         <input style={inp} placeholder="www.yourbusiness.com" value={flf.website} onChange={e => updFlf("website", e.target.value)} />
+                      </div>
+                      <div style={{ gridColumn:"1/-1" }}><label style={lbl}>Google Maps / GMB Link</label>
+                        <input style={inp} placeholder="https://maps.app.goo.gl/... or Google Business Profile URL" value={flf.googleMapLink} onChange={e => updFlf("googleMapLink", e.target.value)} />
                       </div>
                     </div>
 

@@ -8,7 +8,8 @@ const { mail }       = require('../config/email')
 const getReviews = async (req, res) => {
   try {
     const { page = 1, limit = 10, sort = 'newest' } = req.query
-    const skip = (Number(page) - 1) * Number(limit)
+    const safeLimit = Math.min(Number(limit) || 10, 100)
+    const skip = (Number(page) - 1) * safeLimit
 
     const query = {
       listing:    req.params.id,
@@ -29,7 +30,7 @@ const getReviews = async (req, res) => {
         .populate('user', 'name avatar')
         .sort(sortObj)
         .skip(skip)
-        .limit(Number(limit)),
+        .limit(safeLimit),
       Review.countDocuments(query),
     ])
 
@@ -42,7 +43,7 @@ const getReviews = async (req, res) => {
 // POST /api/listings/:id/reviews
 const createReview = async (req, res) => {
   try {
-    const listing = await Listing.findOne({ _id: req.params.id, isActive: true, isDeleted: false })
+    const listing = await Listing.findOne({ _id: req.params.id, isActive: true, isApproved: true, isDeleted: false })
     if (!listing) return res.status(404).json({ error: 'Listing not found' })
 
     // Prevent owner from reviewing own listing
@@ -66,7 +67,7 @@ const createReview = async (req, res) => {
     })
 
     // Update listing rating + reviewCount
-    const allReviews = await Review.find({ listing: req.params.id, isApproved: true, isDeleted: false }).select('rating')
+    const allReviews = await Review.find({ listing: req.params.id, isApproved: true, isHidden: false, isDeleted: false }).select('rating')
     const avg = allReviews.length
       ? Math.round((allReviews.reduce((s, r) => s + r.rating, 0) / allReviews.length) * 10) / 10
       : 0

@@ -22,11 +22,12 @@ const listingSchema = new mongoose.Schema(
     tags:        [String],
 
     // ── Contact ────────────────────────────────────────────
-    phone:    { type: String, required: true },
-    altPhone: String,
-    email:    String,
-    website:  String,
-    whatsapp: String,
+    phone:         { type: String, required: true },
+    altPhone:      String,
+    email:         String,
+    website:       String,
+    whatsapp:      String,
+    googleMapLink: String,   // Google Maps / GMB profile URL
 
     // ── Address ────────────────────────────────────────────
     address: {

@@ -21,6 +21,12 @@ const createBooking = async (req, res) => {
       return res.status(422).json({ error: 'date, time, contactName, contactPhone are required' })
     }
 
+    // Reject bookings for past dates
+    const today = new Date().toISOString().slice(0, 10)
+    if (date < today) {
+      return res.status(400).json({ error: 'Cannot book for a past date' })
+    }
+
     // Check duplicate booking by same user on same date+time
     const duplicate = await Booking.findOne({
       listing: req.params.id,
@@ -72,7 +78,8 @@ const createBooking = async (req, res) => {
 const getMyBookings = async (req, res) => {
   try {
     const { page = 1, limit = 10, status } = req.query
-    const skip  = (Number(page) - 1) * Number(limit)
+    const safeLimit = Math.min(Number(limit) || 10, 100)
+    const skip  = (Number(page) - 1) * safeLimit
     const query = { user: req.user._id, isDeleted: false }
     if (status) query.status = status
 
@@ -81,7 +88,7 @@ const getMyBookings = async (req, res) => {
         .populate('listing', 'name address photos phone')
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(Number(limit)),
+        .limit(safeLimit),
       Booking.countDocuments(query),
     ])
 
@@ -94,7 +101,7 @@ const getMyBookings = async (req, res) => {
 // DELETE /api/user/bookings/:id  (user cancels booking)
 const cancelBooking = async (req, res) => {
   try {
-    const booking = await Booking.findOne({ _id: req.params.id, user: req.user._id })
+    const booking = await Booking.findOne({ _id: req.params.id, user: req.user._id, isDeleted: false })
     if (!booking) return res.status(404).json({ error: 'Booking not found' })
 
     if (booking.status !== 'pending') {

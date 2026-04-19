@@ -36,17 +36,17 @@ const pendingListingSchema = new mongoose.Schema(
     listingData: { type: mongoose.Schema.Types.Mixed },
 
     // ── Payment tracking ───────────────────────────────────
-    phonepeTransactionId: { type: String, unique: true, sparse: true },
-    paymentStatus:        { type: String, enum: ['pending', 'paid', 'failed'], default: 'pending' },
-    paymentAmount:        { type: Number },
-    paymentResponse:      { type: mongoose.Schema.Types.Mixed },
-    paidAt:               { type: Date },
+    razorpayOrderId: { type: String, unique: true, sparse: true },
+    paymentStatus:   { type: String, enum: ['pending', 'paid', 'failed'], default: 'pending' },
+    paymentAmount:   { type: Number },
+    paymentResponse: { type: mongoose.Schema.Types.Mixed },
+    paidAt:          { type: Date },
 
     // ── Payment attempt log ────────────────────────────────
     // Each call to /payments/initiate pushes one entry.
-    // outcome: 'pending' → user left before PhonePe responded
+    // outcome: 'pending' → user left before Razorpay responded
     //          'paid'    → payment succeeded
-    //          'failed'  → PhonePe returned failure
+    //          'failed'  → Razorpay returned failure
     //          'abandoned' → user came back and tried again (auto-marked)
     paymentAttempts: [{
       txnId:       { type: String },

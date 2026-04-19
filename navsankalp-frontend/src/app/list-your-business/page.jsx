@@ -25,7 +25,7 @@ const EMPTY_HOURS = Object.fromEntries(
 
 const EMPTY_FORM = {
   name:"", category:"", subcategories:[], description:"",
-  phone:"", altPhone:"", email:"", website:"", whatsapp:"",
+  phone:"", altPhone:"", email:"", website:"", whatsapp:"", googleMapLink:"",
   address:{ line1:"", line2:"", city:"Jaipur", state:"Rajasthan", pincode:"" },
   tags:"", bookingEnabled:false, homeVisit:false,
   hours: EMPTY_HOURS,
@@ -71,14 +71,17 @@ export default function ListYourBusinessPage() {
 
   // Step 3 — checkout
   const [paying, setPaying]     = useState(false);
-  const [paymentAborted, setPaymentAborted] = useState(false); // user came back after PhonePe redirect
+  const [paymentAborted, setPaymentAborted] = useState(false);
   const [abortedTxnId, setAbortedTxnId]     = useState(null);
 
   const [loading, setLoading]   = useState(false);
 
   // ── Load plans & categories ───────────────────────────────
-  useEffect(() => {
+  const fetchPlans = () => {
     api.get('/plans').then(d => setPlans(d.plans || [])).catch(() => {});
+  };
+  useEffect(() => {
+    fetchPlans();
     api.get('/categories/settings').then(d => {
       setCategories((d.categories || []).map(c => ({
         slug: c.slug, label: c.label, subs: [...(c.subcategories || []), 'Other'],
@@ -159,10 +162,11 @@ export default function ListYourBusinessPage() {
     createFresh();
   }, [user, authLoading]);
 
-  // After login modal succeeds, re-run init
+  // After login modal succeeds, re-run init and re-fetch plans
   const handleLoginSuccess = () => {
     setShowLogin(false);
-    initDoneRef.current = false; // allow init to run again now that user is set
+    initDoneRef.current = false;
+    fetchPlans(); // in case initial fetch failed before auth was ready
   };
 
   // ── Persist step ──────────────────────────────────────────
@@ -261,9 +265,19 @@ export default function ListYourBusinessPage() {
     }
   };
 
+  // ── Razorpay script loader ────────────────────────────────
+  const loadRazorpayScript = () => new Promise((resolve, reject) => {
+    if (window.Razorpay) { resolve(); return; }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload  = resolve;
+    script.onerror = () => reject(new Error('Failed to load Razorpay SDK'));
+    document.body.appendChild(script);
+  });
+
   // ── Step 3: Pay ───────────────────────────────────────────
   const handlePay = async () => {
-    if (!pendingId)  { toast.error("Session error — please go back to step 1."); return; }
+    if (!pendingId)   { toast.error("Session error — please go back to step 1."); return; }
     if (!selectedPlan){ toast.error("No plan selected — go back to step 1."); return; }
     setPaymentAborted(false);
     setPaying(true);
@@ -272,17 +286,55 @@ export default function ListYourBusinessPage() {
         pendingId,
         couponCode: couponResult ? couponCode : undefined,
       });
+
       if (data.free) {
-        // Zero-price plan — listing created directly, no payment needed
         toast.success("Listing submitted! Redirecting to your dashboard...");
         SS.clear();
         window.location.href = "/owner/dashboard";
-      } else if (data.redirectUrl) {
-        window.location.href = data.redirectUrl;
-      } else {
-        toast.error("Could not initiate payment");
-        setPaying(false);
+        return;
       }
+
+      // Razorpay modal flow
+      await loadRazorpayScript();
+
+      const options = {
+        key:      data.keyId,
+        amount:   data.amount,
+        currency: data.currency || 'INR',
+        order_id: data.orderId,
+        name:     'Navsankalp',
+        description: selectedPlan.name,
+        prefill:  data.prefill || {},
+        theme:    { color: '#ff6b00' },
+        handler: async (response) => {
+          try {
+            await api.post('/payments/callback', {
+              razorpay_order_id:   response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature:  response.razorpay_signature,
+            });
+            toast.success("Payment successful! Redirecting...");
+            SS.clear();
+            window.location.href = `/payment-status?txn=${data.orderId}&status=success`;
+          } catch (err) {
+            toast.error(err.message || "Payment verification failed. Contact support.");
+            setPaying(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            toast.error("Payment cancelled. You can retry anytime.");
+            setPaying(false);
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (response) => {
+        toast.error(`Payment failed: ${response.error?.description || 'Unknown error'}`);
+        setPaying(false);
+      });
+      rzp.open();
     } catch (err) {
       toast.error(err.message || "Payment initiation failed. Please try again.");
       setPaying(false);
@@ -338,6 +390,15 @@ export default function ListYourBusinessPage() {
             <h2 className={styles.cardTitle}>Choose Your Plan</h2>
             <p className={styles.cardSub}>One-time payment · Listing active for 1 year · Pending admin approval</p>
 
+            {plans.length === 0 && (
+              <div style={{ textAlign:"center", padding:"32px 0", color:"var(--muted)" }}>
+                <div style={{ fontSize:13, marginBottom:12 }}>Loading plans...</div>
+                <button type="button" onClick={fetchPlans}
+                  style={{ fontSize:13, color:"var(--orange)", background:"none", border:"none", cursor:"pointer", textDecoration:"underline" }}>
+                  Tap to retry
+                </button>
+              </div>
+            )}
             <div className={styles.planGrid}>
               {plans.map(plan => {
                 const isSelected = selectedPlan?._id === plan._id;
@@ -466,6 +527,17 @@ export default function ListYourBusinessPage() {
                 <label className={styles.label}>Website</label>
                 <input className={styles.input} placeholder="www.yourbusiness.com" value={form.website}
                   onChange={e => upd("website", e.target.value)} />
+              </div>
+            </div>
+            <div className={styles.fg}>
+              <label className={styles.label}>
+                Google Maps / GMB Link
+                <span className={styles.hint}> — paste your Google Business Profile or Maps link</span>
+              </label>
+              <input className={styles.input} placeholder="https://maps.app.goo.gl/..." value={form.googleMapLink}
+                onChange={e => upd("googleMapLink", e.target.value)} />
+              <div style={{ fontSize:11, color:"var(--muted)", marginTop:4 }}>
+                Go to Google Maps → search your business → click Share → Copy link
               </div>
             </div>
 
@@ -732,12 +804,11 @@ export default function ListYourBusinessPage() {
             )}
 
             <div className={styles.phonePeNote}>
-              <img src="https://upload.wikimedia.org/wikipedia/commons/7/71/PhonePe_Logo.png" alt="PhonePe" height={22} style={{ verticalAlign:"middle", marginRight:8 }} />
-              Secure payment via PhonePe — UPI, cards, net banking accepted
+              🔐 Secure payment via Razorpay — UPI, cards, net banking accepted
             </div>
 
             <button className={`${styles.btnPrimary} ${styles.btnPay}`} onClick={handlePay} disabled={paying}>
-              {paying ? (finalPrice === 0 ? "Submitting..." : "Redirecting to PhonePe...") : (finalPrice === 0 ? "Submit for Free →" : `Pay ₹${finalPrice.toLocaleString()} →`)}
+              {paying ? (finalPrice === 0 ? "Submitting..." : "Opening payment...") : (finalPrice === 0 ? "Submit for Free →" : `Pay ₹${finalPrice.toLocaleString()} →`)}
             </button>
 
             <div className={styles.guarantee}>

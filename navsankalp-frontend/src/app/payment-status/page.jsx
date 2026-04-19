@@ -9,12 +9,13 @@ const MAX_POLLS = 15;
 const POLL_MS   = 3000;
 
 export default function PaymentStatusPage() {
-  const params = useSearchParams();
-  const router = useRouter();
-  const txnId  = params.get("txn");
+  const params     = useSearchParams();
+  const router     = useRouter();
+  const txnId      = params.get("txn");
+  const initStatus = params.get("status"); // "success" when redirected after Razorpay callback
 
   const { refreshUser } = useAuth();
-  const [status, setStatus] = useState("pending"); // pending | paid | failed
+  const [status, setStatus] = useState(initStatus === "success" ? "paid" : "pending");
   const [error,  setError]  = useState(null);
   const [countdown, setCountdown] = useState(4);
   const pollRef = useRef(0);
@@ -82,7 +83,7 @@ export default function PaymentStatusPage() {
         <div className={styles.card}>
           <div className={styles.spinner} />
           <h1 className={styles.title}>Verifying Payment…</h1>
-          <p className={styles.sub}>Please wait while we confirm your payment with PhonePe.</p>
+          <p className={styles.sub}>Please wait while we confirm your payment with Razorpay.</p>
           <p className={styles.txn}>Transaction ID: <code>{txnId}</code></p>
           <p className={styles.hint}>Do not refresh or close this page.</p>
         </div>

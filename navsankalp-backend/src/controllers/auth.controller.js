@@ -121,16 +121,14 @@ const verifyOTP = async (req, res) => {
       });
     }
 
-    // OTP valid — clear from store
-    otpStore.delete(normalised);
-
-    // Find or create user
+    // OTP valid — for existing users, clear immediately; for new users, keep a verified flag
     let user  = await User.findOne({ email: normalised, isDeleted: false });
     let isNew = false;
 
     if (!user) {
-      // New user — ask for name first
+      // New user — ask for name first; keep verified flag so completeProfile can check it
       if (!name) {
+        otpStore.set(normalised, { verified: true, expires: Date.now() + 5 * 60 * 1000 });
         return res.status(200).json({
           success:   true,
           isNewUser: true,
@@ -138,6 +136,7 @@ const verifyOTP = async (req, res) => {
           email:     normalised,
         });
       }
+      otpStore.delete(normalised);
       user = await User.create({
         firebaseUid:   `email_otp_${normalised}_${Date.now()}`,
         name:          name.trim(),
@@ -150,7 +149,8 @@ const verifyOTP = async (req, res) => {
       mail.welcome({ to: normalised, name: name.trim() }).catch(() => {});
       await User.findByIdAndUpdate(user._id, { welcomeSent: true });
     } else {
-      // Existing user — mark email verified
+      // Existing user — clear OTP and mark email verified
+      otpStore.delete(normalised);
       if (!user.emailVerified) {
         user.emailVerified = true;
         await user.save();
@@ -182,7 +182,16 @@ const completeProfile = async (req, res) => {
       return res.status(400).json({ error: "Email and name are required" });
 
     const normalised = email.toLowerCase().trim();
+
+    // Verify OTP session — must have gone through verifyOTP first
     let user = await User.findOne({ email: normalised, isDeleted: false });
+    if (!user) {
+      const session = otpStore.get(normalised);
+      if (!session?.verified || Date.now() > session.expires) {
+        return res.status(400).json({ error: "OTP session expired. Please verify your email again." });
+      }
+      otpStore.delete(normalised);
+    }
 
     if (user) {
       user = await User.findByIdAndUpdate(
@@ -254,10 +263,11 @@ const getMe = async (req, res) => {
 // ── PUT /api/auth/me ──────────────────────────────────────
 const updateMe = async (req, res) => {
   try {
-    const { name, email, phone } = req.body;
+    const { name, phone } = req.body;
+    // Email changes require OTP verification — use /auth/add-email instead
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { name, email, ...(phone && { phone: cleanPhone(phone) }) },
+      { ...(name && { name: name.trim() }), ...(phone && { phone: cleanPhone(phone) }) },
       { new: true, runValidators: true },
     );
     res.json({ user });

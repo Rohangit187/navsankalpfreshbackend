@@ -80,6 +80,7 @@ const EMPTY_FORM = {
   email: "",
   website: "",
   whatsapp: "",
+  googleMapLink: "",
   address: { line1: "", line2: "", city: "Jaipur", state: "Rajasthan", pincode: "" },
   tags: "",
   bookingEnabled: false,
@@ -140,23 +141,26 @@ export default function NewListingPage() {
       try {
         const data = await api.get(`/listings/owner/listings/${editId}`);
         const l = data.listing || data;
+        // If a pending edit exists, pre-populate form from it so owner continues from where they left off
+        const src = (l.isEdited && l.editDiff?.pending) ? { ...l, ...l.editDiff.pending } : l;
         setForm({
-          name: l.name || "",
-          category: l.category || "",
-          subcategories: l.subcategories?.length ? l.subcategories : (l.subcategory ? [l.subcategory] : []),
-          description: l.description || "",
-          phone: l.phone || "",
-          altPhone: l.altPhone || "",
-          email: l.email || "",
-          website: l.website || "",
-          whatsapp: l.whatsapp || "",
-          address: l.address || EMPTY_FORM.address,
-          tags: (l.tags || []).join(", "),
-          bookingEnabled: l.bookingEnabled || false,
-          homeVisit: l.homeVisit || false,
-          hours: l.hours || EMPTY_FORM.hours,
+          name: src.name || "",
+          category: src.category || "",
+          subcategories: src.subcategories?.length ? src.subcategories : (src.subcategory ? [src.subcategory] : []),
+          description: src.description || "",
+          phone: src.phone || "",
+          altPhone: src.altPhone || "",
+          email: src.email || "",
+          website: src.website || "",
+          whatsapp: src.whatsapp || "",
+          googleMapLink: src.googleMapLink || "",
+          address: src.address || EMPTY_FORM.address,
+          tags: Array.isArray(src.tags) ? src.tags.join(", ") : (src.tags || ""),
+          bookingEnabled: src.bookingEnabled || false,
+          homeVisit: src.homeVisit || false,
+          hours: src.hours || EMPTY_FORM.hours,
         });
-        if (l.location?.coordinates) setPinCoords(l.location.coordinates);
+        if (src.location?.coordinates) setPinCoords(src.location.coordinates);
       } catch {
         toast.error("Could not load listing for editing");
         router.push("/owner/dashboard");
@@ -224,7 +228,7 @@ export default function NewListingPage() {
     setLoading(true);
     try {
       const coords = pinCoords ||
-        CITY_COORDS[form.address.city] || [77.209, 28.6139];
+        CITY_COORDS[form.address.city] || [75.7873, 26.9124];
       const formData = new FormData();
       const payload = {
         ...form,
@@ -244,10 +248,12 @@ export default function NewListingPage() {
       photos.forEach((p) => formData.append("photos", p));
 
       if (editId) {
-        await api.put(`/listings/${editId}`, formData, {
+        const res = await api.put(`/listings/${editId}`, formData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-        toast.success("Listing updated!");
+        toast.success(res.pendingEdit
+          ? "Changes submitted! Admin will review shortly."
+          : "Listing updated!");
       } else {
         await api.post("/listings", formData, {
           headers: { "Content-Type": "multipart/form-data" },
@@ -477,6 +483,21 @@ export default function NewListingPage() {
                   value={form.website}
                   onChange={(e) => upd("website", e.target.value)}
                 />
+              </div>
+              <div className={styles.fg}>
+                <label className={styles.label}>
+                  Google Maps / GMB Link
+                  <span className={styles.hint}> — paste your Google Business Profile or Maps link</span>
+                </label>
+                <input
+                  className={styles.input}
+                  placeholder="https://maps.app.goo.gl/... or https://www.google.com/maps/place/..."
+                  value={form.googleMapLink}
+                  onChange={(e) => upd("googleMapLink", e.target.value)}
+                />
+                <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>
+                  💡 Go to Google Maps → search your business → click Share → Copy link. Paste it here. Customers will get directions directly to your Google listing.
+                </div>
               </div>
             </div>
 
