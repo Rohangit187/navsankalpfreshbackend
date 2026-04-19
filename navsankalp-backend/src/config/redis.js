@@ -26,9 +26,18 @@ const connectRedis = async () => {
 };
 
 // ── Job queues ────────────────────────────────────────────
-const notificationQueue = new Queue("notifications", process.env.REDIS_URL);
-const emailQueue = new Queue("emails", process.env.REDIS_URL);
-const bookingQueue = new Queue("bookings", process.env.REDIS_URL);
+const queueOpts = {
+  redis: process.env.REDIS_URL,
+  settings: { maxStalledCount: 0 },
+};
+const notificationQueue = new Queue("notifications", queueOpts);
+const emailQueue        = new Queue("emails",        queueOpts);
+const bookingQueue      = new Queue("bookings",      queueOpts);
+
+// Prevent unhandled errors from crashing the process
+[notificationQueue, emailQueue, bookingQueue].forEach(q => {
+  q.on("error", (err) => console.error(`[Queue:${q.name}] error:`, err.message));
+});
 
 module.exports = {
   redisClient,
