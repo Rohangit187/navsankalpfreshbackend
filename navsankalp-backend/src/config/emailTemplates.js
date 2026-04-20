@@ -27,7 +27,7 @@ const wrap = (title, bodyHtml) => `
           <td style="background:#1B3A6B;padding:20px 32px;text-align:center;">
             ${LOGO_URL
               ? `<img src="${LOGO_URL}" alt="${APP_NAME}" width="140" style="display:inline-block;height:auto;max-height:56px;object-fit:contain;" />`
-              : `<span style="font-size:22px;font-weight:800;color:#fff;letter-spacing:-0.5px;">Nav <span style="color:#E8763A;">Sankalp</span></span>`
+              : `<span style="font-size:22px;font-weight:800;color:#fff;letter-spacing:-0.5px;">Navs<span style="color:#E8763A;">ankalp</span></span>`
             }
           </td>
         </tr>

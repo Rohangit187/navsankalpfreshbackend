@@ -21,10 +21,22 @@ const createBooking = async (req, res) => {
       return res.status(422).json({ error: 'date, time, contactName, contactPhone are required' })
     }
 
-    // Reject bookings for past dates
+    // Reject bookings for past dates or past times on today
     const today = new Date().toISOString().slice(0, 10)
     if (date < today) {
       return res.status(400).json({ error: 'Cannot book for a past date' })
+    }
+    if (date === today) {
+      const [timePart, period] = time.split(' ')
+      if (timePart && period) {
+        let [h, m] = timePart.split(':').map(Number)
+        if (period === 'PM' && h !== 12) h += 12
+        if (period === 'AM' && h === 12) h = 0
+        const now = new Date()
+        if (h * 60 + (m || 0) <= now.getHours() * 60 + now.getMinutes()) {
+          return res.status(400).json({ error: 'Please select a future time for today' })
+        }
+      }
     }
 
     // Check duplicate booking by same user on same date+time

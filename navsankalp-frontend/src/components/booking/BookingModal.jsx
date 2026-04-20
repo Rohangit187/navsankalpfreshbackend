@@ -18,6 +18,16 @@ export default function BookingModal({ listing, onClose }) {
 
   const times = ['9:00 AM','10:00 AM','11:00 AM','12:00 PM','1:00 PM','2:00 PM','3:00 PM','4:00 PM','5:00 PM','6:00 PM']
 
+  const today = new Date().toISOString().split('T')[0]
+
+  const parseTime12 = (str) => {
+    const [time, period] = str.split(' ')
+    let [h, m] = time.split(':').map(Number)
+    if (period === 'PM' && h !== 12) h += 12
+    if (period === 'AM' && h === 12) h = 0
+    return h * 60 + m
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.contactName || !form.contactPhone || !form.date) {
@@ -29,10 +39,18 @@ export default function BookingModal({ listing, onClose }) {
       toast.error('Enter a valid 10-digit phone number')
       return
     }
+    if (form.date === today) {
+      const now = new Date()
+      const currentMins = now.getHours() * 60 + now.getMinutes()
+      if (parseTime12(form.time) <= currentMins) {
+        toast.error('Please select a future time for today')
+        return
+      }
+    }
     setLoading(true)
     try {
       await api.post(`/listings/${listing._id}/bookings`, form)
-      toast.success('🎉 Booking confirmed! You will get WhatsApp confirmation shortly.')
+      toast.success('🎉 Booking confirmed! You will receive an email confirmation shortly.')
       onClose()
     } catch (err) {
       toast.error(err.message)
@@ -117,7 +135,7 @@ export default function BookingModal({ listing, onClose }) {
             </div>
 
             <div className={styles.note}>
-              ✓ Completely free &nbsp;·&nbsp; ✓ WhatsApp confirmation &nbsp;·&nbsp; ✓ Owner confirms within 2 hrs
+              ✓ Completely free &nbsp;·&nbsp; ✓ Email confirmation &nbsp;·&nbsp; ✓ Owner confirms within 2 hrs
             </div>
           </form>
         </div>
