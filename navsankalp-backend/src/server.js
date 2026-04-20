@@ -34,25 +34,25 @@ app.use(
 // ── Rate limiting ─────────────────────────────────────────
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max:      300,
+  max: 300,
   standardHeaders: true,
-  legacyHeaders:   false,
-  message:  { error: 'Too many requests, please try again later.' },
-})
+  legacyHeaders: false,
+  message: { error: "Too many requests, please try again later." },
+});
 const searchLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,
-  max:      60,
+  max: 60,
   standardHeaders: true,
-  legacyHeaders:   false,
-  message:  { error: 'Too many search requests.' },
-})
+  legacyHeaders: false,
+  message: { error: "Too many search requests." },
+});
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max:      20,
+  max: 20,
   standardHeaders: true,
-  legacyHeaders:   false,
-  message:  { error: 'Too many auth requests. Please wait 15 minutes.' },
-})
+  legacyHeaders: false,
+  message: { error: "Too many auth requests. Please wait 15 minutes." },
+});
 
 // ── Body parsing ──────────────────────────────────────────
 app.use(express.json({ limit: "10mb" }));
@@ -113,7 +113,7 @@ const PORT = process.env.PORT || 5000;
 const start = async () => {
   await connectDB();
   await connectRedis();
-  require('./jobs/crons');
+  require("./jobs/crons");
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT} [${process.env.NODE_ENV}]`);
   });

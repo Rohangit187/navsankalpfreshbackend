@@ -6,7 +6,7 @@
 const APP_NAME = process.env.APP_NAME || "Navsankalp";
 const APP_URL = process.env.FRONTEND_URL || "http://localhost:3000";
 const YEAR = new Date().getFullYear();
-const LOGO_URL = `${APP_URL}/logo2.png`;
+const LOGO_URL = process.env.EMAIL_LOGO_URL || "";
 
 // ── Shared layout wrapper ──────────────────────────────────
 const wrap = (title, bodyHtml) => `
@@ -25,16 +25,10 @@ const wrap = (title, bodyHtml) => `
         <!-- Header with logo -->
         <tr>
           <td style="background:#1B3A6B;padding:20px 32px;text-align:center;">
-            <img
-              src="${LOGO_URL}"
-              alt="Nav Sankalp"
-              width="140"
-              style="display:inline-block;height:auto;max-height:56px;object-fit:contain;"
-              onerror="this.style.display='none';document.getElementById('logoText').style.display='inline';"
-            />
-            <span id="logoText" style="display:none;font-size:22px;font-weight:800;color:#fff;letter-spacing:-0.5px;">
-              Nav <span style="color:#E8763A;">Sankalp</span>
-            </span>
+            ${LOGO_URL
+              ? `<img src="${LOGO_URL}" alt="${APP_NAME}" width="140" style="display:inline-block;height:auto;max-height:56px;object-fit:contain;" />`
+              : `<span style="font-size:22px;font-weight:800;color:#fff;letter-spacing:-0.5px;">Nav <span style="color:#E8763A;">Sankalp</span></span>`
+            }
           </td>
         </tr>
 
@@ -48,7 +42,6 @@ const wrap = (title, bodyHtml) => `
           <td style="background:#f8fafc;border-top:1px solid #e5e7eb;padding:18px 32px;text-align:center;">
             <p style="margin:0;font-size:11px;color:#9ca3af;">
               © ${YEAR} ${APP_NAME} · <a href="${APP_URL}" style="color:#E8763A;text-decoration:none;">Visit Site</a>
-              · <a href="${APP_URL}/help" style="color:#9ca3af;text-decoration:none;">Support</a>
             </p>
             <p style="margin:6px 0 0;font-size:10px;color:#d1d5db;">
               You are receiving this because you have an account on ${APP_NAME}.

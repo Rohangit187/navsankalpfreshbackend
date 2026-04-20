@@ -15,13 +15,14 @@ const { redisClient } = require('../config/redis')
 // Supports: ?approved=false&hidden=false&name=sharma&city=mumbai&category=food-dining&page=1
 const adminGetListings = async (req, res) => {
   try {
-    const { approved, hidden, deleted, pendingPhotos, name, city, category, page = 1, limit = 20 } = req.query
+    const { approved, hidden, deleted, pendingPhotos, reEdited, name, city, category, page = 1, limit = 20 } = req.query
     const skip  = (Number(page) - 1) * Number(limit)
     const query = {}
 
     if (approved      !== undefined) query.isApproved = approved === 'true'
     if (hidden        !== undefined) query.isHidden   = hidden   === 'true'
     if (pendingPhotos === 'true')    query['photos.status'] = 'pending'
+    if (reEdited      === 'true')    query.isEdited   = true
     if (deleted       !== undefined) query.isDeleted  = deleted  === 'true'
     else                             query.isDeleted  = false
 

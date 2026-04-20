@@ -495,11 +495,10 @@ async function _convertToListing(pending, payment) {
         };
     if (emailAddr?.email) {
       mail
-        .listingApproved({
+        .listingSubmitted({
           to: emailAddr.email,
           ownerName: emailAddr.name || "Business Owner",
           listingName: listing.name,
-          listingId: listing._id,
         })
         .catch(() => {});
     }

@@ -26,7 +26,7 @@ const TABS = [
 ];
 
 const ROLES  = ["all", "searcher", "owner", "admin"];
-const STATUS = ["all", "pending", "approved", "pending_photos", "hidden", "deleted"];
+const STATUS = ["all", "pending", "approved", "re_edited", "pending_photos", "hidden", "deleted"];
 const SORT_L = ["newest", "oldest", "rating", "name"];
 
 function StatCard({ icon, label, value, sub, color }) {
@@ -224,6 +224,7 @@ export default function AdminPage() {
       if (listCity)   params.city = listCity;
       if (listStatus === "pending")        { params.approved = "false";  params.deleted = "false"; }
       if (listStatus === "approved")       { params.approved = "true";   params.deleted = "false"; }
+      if (listStatus === "re_edited")      { params.reEdited = "true";   params.deleted = "false"; }
       if (listStatus === "pending_photos") { params.pendingPhotos = "true"; params.deleted = "false"; }
       if (listStatus === "hidden")         { params.hidden   = "true";   params.deleted = "false"; }
       if (listStatus === "deleted")        { params.deleted  = "true"; }
@@ -773,7 +774,7 @@ export default function AdminPage() {
             <input className={styles.search} placeholder="🔍 Search by name…" value={listSearch} onChange={e => setListSearch(e.target.value)} />
             <input className={styles.search} placeholder="🏙 City…" value={listCity} onChange={e => setListCity(e.target.value)} style={{ maxWidth: 140 }} />
             <select className={styles.sel} value={listStatus} onChange={e => setListStatus(e.target.value)}>
-              {STATUS.map(s => <option key={s} value={s}>{{ all:"All Status", pending:"Pending", approved:"Approved", pending_photos:"📷 Pending Photos", hidden:"Hidden", deleted:"Deleted" }[s]}</option>)}
+              {STATUS.map(s => <option key={s} value={s}>{{ all:"All Status", pending:"Pending", approved:"Approved", re_edited:"✏️ Re-edited", pending_photos:"📷 Pending Photos", hidden:"Hidden", deleted:"Deleted" }[s]}</option>)}
             </select>
             <select className={styles.sel} value={listSort} onChange={e => setListSort(e.target.value)}>
               {SORT_L.map(s => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
@@ -1639,14 +1640,14 @@ export default function AdminPage() {
                     <h4 style={{ fontSize: 13, fontWeight: 800, color: "#92400e", margin: "0 0 10px", display: "flex", alignItems: "center", gap: 6 }}>
                       ✏️ Owner Re-edited — Review Changes Before Approving
                     </h4>
-                    {bizModal.editDiff && Object.keys(bizModal.editDiff).length > 0 ? (
+                    {bizModal.editDiff?.diff && Object.keys(bizModal.editDiff.diff).length > 0 ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                        {Object.entries(bizModal.editDiff).map(([field, { before, after }]) => (
+                        {Object.entries(bizModal.editDiff.diff).map(([field, { before, after }]) => (
                           <div key={field} style={{ background: "#fff", border: "1px solid #fcd34d", borderRadius: 8, padding: "7px 10px", fontSize: 12 }}>
                             <div style={{ fontWeight: 700, color: "#92400e", marginBottom: 3, textTransform: "capitalize" }}>{field.replace(/([A-Z])/g, ' $1')}</div>
                             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                              <span style={{ background: "#fee2e2", color: "#991b1b", padding: "2px 8px", borderRadius: 4 }}>Before: {typeof before === 'object' ? JSON.stringify(before) : String(before || '—')}</span>
-                              <span style={{ background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 4 }}>After: {typeof after === 'object' ? JSON.stringify(after) : String(after || '—')}</span>
+                              <span style={{ background: "#fee2e2", color: "#991b1b", padding: "2px 8px", borderRadius: 4 }}>Before: {typeof before === 'object' ? JSON.stringify(before) : String(before ?? '—')}</span>
+                              <span style={{ background: "#dcfce7", color: "#166534", padding: "2px 8px", borderRadius: 4 }}>After: {typeof after === 'object' ? JSON.stringify(after) : String(after ?? '—')}</span>
                             </div>
                           </div>
                         ))}

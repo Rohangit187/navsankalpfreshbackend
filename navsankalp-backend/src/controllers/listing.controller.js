@@ -476,11 +476,18 @@ const updateListing = async (req, res) => {
         'address', 'location', 'hours',
         'bookingEnabled', 'homeVisit', 'bookingDuration', 'bookingAdvance',
       ]
-      editableFields.forEach(f => { if (req.body[f] !== undefined) pending[f] = req.body[f] })
+      const diff = {}
+      editableFields.forEach(f => {
+        if (req.body[f] !== undefined) {
+          pending[f] = req.body[f]
+          if (JSON.stringify(listing[f]) !== JSON.stringify(req.body[f]))
+            diff[f] = { before: listing[f], after: req.body[f] }
+        }
+      })
       if (req.body.photos !== undefined) pending.photos = req.body.photos
 
       listing.isEdited        = true
-      listing.editDiff        = { pending }
+      listing.editDiff        = { pending, diff }
       listing.rejectionReason = null  // clear any prior edit-rejection notice
       // isApproved stays true — listing remains live with old data
       await listing.save()

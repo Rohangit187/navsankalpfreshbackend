@@ -306,6 +306,17 @@ export default function ListYourBusinessPage() {
         description: selectedPlan.name,
         prefill:  data.prefill || {},
         theme:    { color: '#ff6b00' },
+        config: {
+          display: {
+            blocks: {
+              banks: { name: 'Pay via UPI',         instruments: [{ method: 'upi' }] },
+              card:  { name: 'Pay via Card',        instruments: [{ method: 'card' }] },
+              nb:    { name: 'Pay via Net Banking',  instruments: [{ method: 'netbanking' }] },
+            },
+            sequence: ['block.banks', 'block.card', 'block.nb'],
+            preferences: { show_default_blocks: false },
+          },
+        },
         handler: async (response) => {
           try {
             await api.post('/payments/callback', {
