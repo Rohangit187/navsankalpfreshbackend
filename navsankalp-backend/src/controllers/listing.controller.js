@@ -9,6 +9,8 @@ const { getActiveCategories, isCategoryActive } = require('../utils/activeCatego
 // ── Helpers ───────────────────────────────────────────────
 const VISIBLE = { isActive: true, isApproved: true, isHidden: false, isDeleted: false }
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 const invalidateListingCache = async (id) => {
   try { await redisClient.del(`listing:${id}`) } catch (_) {}
 }
@@ -49,7 +51,7 @@ const searchListings = async (req, res) => {
 
     if (effectiveCategory)    query.category       = effectiveCategory
     if (subcategory)          query.subcategory    = subcategory
-    if (city)                 query['address.city'] = new RegExp(city, 'i')
+    if (city)                 query['address.city'] = new RegExp(escapeRegex(city), 'i')
     if (verified === 'true')  query.isApproved     = true
     if (minRating)            query.rating         = { $gte: Number(minRating) }
 
@@ -107,9 +109,9 @@ const searchListings = async (req, res) => {
       const qMatchStage = q
         ? [{ $match: { $or: [
             ...(!synonymCategory ? [{ $text: { $search: q } }] : []),
-            { name: new RegExp(q, 'i') },
-            { subcategory: new RegExp(q, 'i') },
-            { tags: new RegExp(q, 'i') },
+            { name: new RegExp(escapeRegex(q), 'i') },
+            { subcategory: new RegExp(escapeRegex(q), 'i') },
+            { tags: new RegExp(escapeRegex(q), 'i') },
           ]}}]
         : []
 
@@ -132,9 +134,9 @@ const searchListings = async (req, res) => {
         // Always add regex filters so "dhaba" finds dhaba-specific businesses within food-dining
         query.$or = [
           ...(!synonymCategory ? [{ $text: { $search: q } }] : []),
-          { name: new RegExp(q, 'i') },
-          { subcategory: new RegExp(q, 'i') },
-          { tags: new RegExp(q, 'i') },
+          { name: new RegExp(escapeRegex(q), 'i') },
+          { subcategory: new RegExp(escapeRegex(q), 'i') },
+          { tags: new RegExp(escapeRegex(q), 'i') },
         ]
       }
       const sortObj = sort === 'rating'   ? { featured: -1, rating: -1 }
@@ -605,7 +607,7 @@ const suggestListings = async (req, res) => {
     if (!q || q.trim().length < 2) return res.json({ businesses: [], categories: [] })
 
     const baseQuery = { ...VISIBLE }
-    if (city) baseQuery['address.city'] = new RegExp(city, 'i')
+    if (city) baseQuery['address.city'] = new RegExp(escapeRegex(city), 'i')
 
     const lq = q.trim().toLowerCase()
     // Respect admin visibility — if synonym maps to a disabled category, ignore it
@@ -618,9 +620,9 @@ const suggestListings = async (req, res) => {
     const nameQuery = {
       ...baseQuery,
       $or: [
-        { name: new RegExp(q, 'i') },
-        { tags: new RegExp(q, 'i') },
-        { subcategory: new RegExp(q, 'i') },
+        { name: new RegExp(escapeRegex(q), 'i') },
+        { tags: new RegExp(escapeRegex(q), 'i') },
+        { subcategory: new RegExp(escapeRegex(q), 'i') },
       ],
     }
     let businesses = await Listing.find(nameQuery)
@@ -634,9 +636,9 @@ const suggestListings = async (req, res) => {
     // Each word matched against name/subcategory/tags — union across all words
     if (businesses.length < 4 && qWords.length > 1) {
       const wordOrClauses = qWords.flatMap(w => [
-        { name:       new RegExp(w, 'i') },
-        { subcategory: new RegExp(w, 'i') },
-        { tags:       new RegExp(w, 'i') },
+        { name:       new RegExp(escapeRegex(w), 'i') },
+        { subcategory: new RegExp(escapeRegex(w), 'i') },
+        { tags:       new RegExp(escapeRegex(w), 'i') },
       ])
       // If synonym resolved, also filter by category to keep results relevant
       const wordQuery = {
@@ -709,9 +711,9 @@ const suggestListings = async (req, res) => {
         const countQuery = {
           ...baseQuery,
           $or: [
-            { name: new RegExp(q, 'i') },
-            { subcategory: new RegExp(q, 'i') },
-            { tags: new RegExp(q, 'i') },
+            { name: new RegExp(escapeRegex(q), 'i') },
+            { subcategory: new RegExp(escapeRegex(q), 'i') },
+            { tags: new RegExp(escapeRegex(q), 'i') },
             ...(synonymCategory ? [{ category: synonymCategory }] : []),
           ],
         }

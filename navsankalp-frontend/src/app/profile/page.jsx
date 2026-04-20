@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
@@ -7,18 +7,20 @@ import toast from "react-hot-toast";
 import styles from "./page.module.css";
 
 export default function ProfilePage() {
-  const { user, logout, isOwner, isAdmin } = useAuth() || {};
+  const { user, loading, logout, isOwner, isAdmin } = useAuth() || {};
   const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (user === null) router.replace("/login?redirect=/profile");
-  }, [user, router]);
+    if (!loading && user === null) router.replace("/login?redirect=/profile");
+  }, [user, loading, router]);
 
-  if (!user) return null;
+  if (loading || !user) return null;
 
   const initial = user.name?.charAt(0).toUpperCase() || "?";
 
   const handleLogout = async () => {
+    setLoggingOut(true);
     await logout();
     toast.success("Logged out");
     router.push("/");
@@ -97,8 +99,8 @@ export default function ProfilePage() {
           )}
         </div>
 
-        <button className={styles.logoutBtn} onClick={handleLogout}>
-          🚪 Logout
+        <button className={styles.logoutBtn} onClick={handleLogout} disabled={loggingOut}>
+          {loggingOut ? "Logging out…" : "🚪 Logout"}
         </button>
       </div>
     </div>

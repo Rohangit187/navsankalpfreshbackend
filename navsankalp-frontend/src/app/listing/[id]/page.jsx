@@ -245,7 +245,7 @@ export default function ListingDetailPage() {
       setReviewText("");
       setShowReviewForm(false);
     } catch (err) {
-      toast.error(err.response?.data?.error || err.message || "Failed to submit review");
+      toast.error(err.message || "Failed to submit review");
     } finally {
       setReviewSending(false);
     }
@@ -257,7 +257,7 @@ export default function ListingDetailPage() {
       setReportedReviews((prev) => new Set([...prev, reviewId]));
       toast.success("Review reported. We'll look into it.");
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to report review");
+      toast.error(err.message || "Failed to report review");
     }
   };
 
@@ -315,7 +315,7 @@ export default function ListingDetailPage() {
           onClick={() => mainPhoto && openGallery(0)}
         >
           {mainPhoto
-            ? <img src={mainPhoto} alt={listing.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ? <img src={mainPhoto} alt={listing.name} loading="eager" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             : <span className={styles.photoInitial}>{initial}</span>
           }
           {listing.photos?.length > 3 && (
@@ -333,7 +333,7 @@ export default function ListingDetailPage() {
               onClick={() => listing.photos?.[i]?.url && openGallery(i)}
             >
               {listing.photos?.[i]?.url && (
-                <img src={listing.photos[i].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                <img src={listing.photos[i].url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               )}
               {/* Show "+N more" overlay on last visible photo when there are extras */}
               {i === 2 && listing.photos?.length > 3 && (
@@ -462,7 +462,7 @@ export default function ListingDetailPage() {
                   setSaving(false)
                 })}
               >
-                {isSaved ? "🔖 Saved" : "🔖 Save"}
+                {saving ? "..." : isSaved ? "🔖 Saved" : "🔖 Save"}
               </button>
             </div>
 

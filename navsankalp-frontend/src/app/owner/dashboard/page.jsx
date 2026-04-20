@@ -127,8 +127,8 @@ export default function OwnerDashboard() {
       await api.put(`/owner/bookings/${id}`, { status });
       toast.success(
         status === "confirmed"
-          ? "✓ Booking confirmed! User notified on WhatsApp."
-          : "Booking rejected. User notified.",
+          ? "✓ Booking confirmed! User notified via email."
+          : "Booking rejected. User notified via email.",
       );
       setBookings((prev) =>
         prev.map((b) => (b._id === id ? { ...b, status } : b)),
@@ -487,7 +487,7 @@ export default function OwnerDashboard() {
                   )}
                   {b.status === "confirmed" && (
                     <div className={styles.confirmedNote}>
-                      ✓ Confirmed — User notified via WhatsApp
+                      ✓ Confirmed — User notified via email
                     </div>
                   )}
                 </div>
@@ -725,7 +725,7 @@ export default function OwnerDashboard() {
               <div className={styles.photoMgmtGrid}>
                 {photoModal.photos.map((p, i) => (
                   <div key={p.url} className={styles.photoMgmtItem}>
-                    <img src={p.url} alt="" className={styles.photoMgmtImg} />
+                    <img src={p.url} alt="" loading="lazy" className={styles.photoMgmtImg} />
                     {i === 0 && <div className={styles.coverBadge}>⭐ Cover</div>}
                     <div className={styles.photoMgmtActions}>
                       {i !== 0 && (
@@ -799,7 +799,7 @@ export default function OwnerDashboard() {
                 </label>
                 {offerImagePreview ? (
                   <div style={{ position: 'relative', borderRadius: 10, overflow: 'hidden', height: 140, background: '#f1f5f9' }}>
-                    <img src={offerImagePreview} alt="offer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={offerImagePreview} alt="offer" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     <button
                       type="button"
                       onClick={() => { setOfferImage(null); setOfferImagePreview(''); }}

@@ -1,5 +1,7 @@
 const Listing = require('../models/Listing')
 const User    = require('../models/User')
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const Review  = require('../models/Review')
 const Lead    = require('../models/Lead')
 const Booking = require('../models/Booking')
@@ -24,8 +26,8 @@ const adminGetListings = async (req, res) => {
     else                             query.isDeleted  = false
 
     // Admin can search by business name
-    if (name)     query.name            = new RegExp(name, 'i')
-    if (city)     query['address.city'] = new RegExp(city, 'i')
+    if (name)     query.name            = new RegExp(escapeRegex(name), 'i')
+    if (city)     query['address.city'] = new RegExp(escapeRegex(city), 'i')
     if (category) query.category        = category
 
     const [listings, total] = await Promise.all([
@@ -240,11 +242,11 @@ const adminGetUsers = async (req, res) => {
     const skip  = (Number(page) - 1) * Number(limit)
     const query = { isDeleted: false }
     if (role)  query.role  = role
-    if (name)  query.name  = new RegExp(name, 'i')
-    if (phone) query.phone = new RegExp(phone)
+    if (name)  query.name  = new RegExp(escapeRegex(name), 'i')
+    if (phone) query.phone = new RegExp(escapeRegex(phone))
 
     const [users, total] = await Promise.all([
-      User.find(query).sort({ createdAt: -1 }).skip(skip).limit(Number(limit)),
+      User.find(query).select('-passwordHash -firebaseUid').sort({ createdAt: -1 }).skip(skip).limit(Number(limit)),
       User.countDocuments(query),
     ])
 

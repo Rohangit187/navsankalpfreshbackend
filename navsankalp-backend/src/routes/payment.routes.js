@@ -28,7 +28,7 @@ router.put("/pending/:id/details", verifyTokenOptional, upload.array("photos", 1
 
 // ── Payment ───────────────────────────────────────────────
 router.post("/initiate", verifyTokenOptional, initiatePayment); // logged-in or guest with pendingId
-router.post("/callback", paymentCallback); // PhonePe server-to-server callback (no auth)
+router.post("/callback", paymentCallback); // Razorpay frontend callback — HMAC signature is the auth
 router.get("/status/:txnId", checkPaymentStatus); // frontend polls
 
 // ── Admin ─────────────────────────────────────────────────

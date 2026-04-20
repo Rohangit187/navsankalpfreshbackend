@@ -107,7 +107,7 @@ router.get('/:id',               getListing)
 router.post('/:id/track',        trackEvent)
 
 router.post('/',
-  verifyToken, verifyRole('searcher', 'owner', 'admin'),
+  verifyToken, verifyRole('owner', 'admin'),
   upload.array('photos', 10),
   createListing
 )

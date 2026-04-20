@@ -121,7 +121,7 @@ export default function RegisterPage() {
         website: form.website,
         bookingEnabled: form.bookingEnabled,
         address: form.address,
-        location: { type: "Point", coordinates: pinCoords || CITY_COORDS[form.address.city] || [77.2090, 28.6139] },
+        location: { type: "Point", coordinates: pinCoords || CITY_COORDS[form.address.city] || [75.7873, 26.9124] },
       });
 
       toast.success(

@@ -99,3 +99,15 @@
   transition: background 0.15s;
 }
 .logoutBtn:hover { background: #fff5f5; }
+
+@media (max-width: 480px) {
+  .page { padding: 12px 0; }
+  .card { border-radius: 0; border-left: none; border-right: none; box-shadow: none; }
+  .header { padding: 24px 16px 20px; }
+  .avatar { width: 60px; height: 60px; font-size: 24px; }
+  .name { font-size: 16px; }
+  .section { padding: 12px 16px; }
+  .detailValue { font-size: 13px; }
+  .linkRow { font-size: 13px; padding: 14px 0; }
+  .logoutBtn { padding: 16px 16px; }
+}

@@ -10,6 +10,7 @@ import CalIcon from "@/components/ui/CalIcon";
 import LoginModal from "@/components/auth/LoginModal";
 import { useUserLocation } from "@/context/UserLocationContext";
 import { useAuth } from "@/context/AuthContext";
+import toast from "react-hot-toast";
 
 function haversineKm(lat1, lng1, lat2, lng2) {
   const R = 6371;
@@ -139,19 +140,17 @@ export default function HomePage() {
   };
 
   const handleBookSubmit = async () => {
-    if (
-      !bookingForm.date ||
-      !bookingForm.time ||
-      !bookingForm.contactName ||
-      !bookingForm.contactPhone
-    )
-      return;
+    if (!bookingForm.date)         { toast.error("Please select a date"); return; }
+    if (!bookingForm.time)         { toast.error("Please select a time"); return; }
+    if (!bookingForm.contactName.trim()) { toast.error("Name is required"); return; }
+    if (!bookingForm.contactPhone) { toast.error("Phone number is required"); return; }
+    if (!/^\d{10}$/.test(bookingForm.contactPhone)) { toast.error("Enter a valid 10-digit phone number"); return; }
     setBookingLoading(true);
     try {
       await api.post(`/listings/${bookingModal._id}/bookings`, bookingForm);
       setBookingDone(true);
     } catch (err) {
-      alert(err?.response?.data?.error || "Booking failed. Please try again.");
+      toast.error(err.message || "Booking failed. Please try again.");
     } finally {
       setBookingLoading(false);
     }

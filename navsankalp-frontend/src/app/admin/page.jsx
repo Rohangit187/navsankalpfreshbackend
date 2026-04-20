@@ -963,7 +963,7 @@ export default function AdminPage() {
                       <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginBottom:8 }}>
                         {freeListingPhotos.map((f, i) => (
                           <div key={i} style={{ position:"relative", width:80, height:60 }}>
-                            <img src={URL.createObjectURL(f)} alt="" style={{ width:80, height:60, objectFit:"cover", borderRadius:7, border:"2px solid #16a34a" }} />
+                            <img src={URL.createObjectURL(f)} alt="" loading="lazy" style={{ width:80, height:60, objectFit:"cover", borderRadius:7, border:"2px solid #16a34a" }} />
                             <button type="button" onClick={() => setFreeListingPhotos(p => p.filter((_,j) => j !== i))}
                               style={{ position:"absolute", top:-6, right:-6, width:18, height:18, borderRadius:"50%", background:"#dc2626", color:"#fff", border:"none", cursor:"pointer", fontSize:11, display:"flex", alignItems:"center", justifyContent:"center" }}>✕</button>
                           </div>
@@ -1091,7 +1091,7 @@ export default function AdminPage() {
                   {/* Image */}
                   <div style={{ width:64, height:64, borderRadius:10, overflow:"hidden", flexShrink:0, background:"#f1f5f9", display:"flex", alignItems:"center", justifyContent:"center" }}>
                     {(b.offer?.image || b.photos?.[0]?.url)
-                      ? <img src={b.offer?.image || b.photos?.[0]?.url} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
+                      ? <img src={b.offer?.image || b.photos?.[0]?.url} alt="" loading="lazy" style={{ width:"100%", height:"100%", objectFit:"cover" }} />
                       : <span style={{ fontSize:28 }}>🏢</span>
                     }
                   </div>
@@ -1679,7 +1679,7 @@ export default function AdminPage() {
                         return (
                           <div key={i} style={{ width: 110 }}>
                             <div style={{ position: "relative" }}>
-                              <img src={p.url} alt="" style={{ width: 110, height: 80, objectFit: "cover", borderRadius: 7, border: `3px solid ${st === 'pending' ? '#f59e0b' : st === 'rejected' ? '#dc2626' : '#16a34a'}` }} />
+                              <img src={p.url} alt="" loading="lazy" style={{ width: 110, height: 80, objectFit: "cover", borderRadius: 7, border: `3px solid ${st === 'pending' ? '#f59e0b' : st === 'rejected' ? '#dc2626' : '#16a34a'}` }} />
                               <span style={{ position: "absolute", top: 3, right: 3, fontSize: 10, background: st === 'pending' ? '#f59e0b' : st === 'rejected' ? '#dc2626' : '#16a34a', color: '#fff', padding: "1px 5px", borderRadius: 4, fontWeight: 700 }}>
                                 {st === 'pending' ? '⏳' : st === 'rejected' ? '✕' : '✓'}
                               </span>

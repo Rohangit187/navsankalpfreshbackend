@@ -17,6 +17,8 @@ export default function MyBookingsPage() {
   const [savedListings, setSavedListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [cancelling, setCancelling] = useState(null);
+  const [unsaving, setUnsaving] = useState(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -45,6 +47,7 @@ export default function MyBookingsPage() {
   }, [authLoading, user]);
 
   const cancel = async (id) => {
+    setCancelling(id);
     try {
       await api.delete(`/user/bookings/${id}`);
       toast.success("Booking cancelled.");
@@ -53,6 +56,8 @@ export default function MyBookingsPage() {
       );
     } catch (err) {
       toast.error(err.message || "Could not cancel");
+    } finally {
+      setCancelling(null);
     }
   };
 
@@ -60,8 +65,10 @@ export default function MyBookingsPage() {
     filter === "all" ? bookings : bookings.filter((b) => b.status === filter);
 
   const handleUnsave = async (id) => {
-    await toggleSave(id)
-    setSavedListings((prev) => prev.filter((l) => String(l._id) !== String(id)))
+    setUnsaving(id);
+    await toggleSave(id);
+    setSavedListings((prev) => prev.filter((l) => String(l._id) !== String(id)));
+    setUnsaving(null);
   }
 
   if (authLoading || loading)
@@ -144,7 +151,7 @@ export default function MyBookingsPage() {
                     <div className={styles.bizRow}>
                       <div className={styles.photo} style={{ background: COLORS[i % COLORS.length] }}>
                         {b.listing?.photos?.[0]?.url ? (
-                          <img src={b.listing.photos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 10 }} />
+                          <img src={b.listing.photos[0].url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 10 }} />
                         ) : (b.listing?.name || "B").charAt(0)}
                       </div>
                       <div>
@@ -167,7 +174,9 @@ export default function MyBookingsPage() {
                     <button className={styles.callBtn} onClick={() => { if (b.listing?.phone) window.open(`tel:${b.listing.phone}`); else toast.error("No phone number available"); }}>📞 Call</button>
                     <button className={styles.waBtn} onClick={() => { const num = b.listing?.whatsapp || b.listing?.phone; if (num) window.open(`https://wa.me/91${num.replace(/\D/g, "")}`); }}>💬 WhatsApp</button>
                     {b.status === "pending" && (
-                      <button className={styles.cancelBtn} onClick={() => cancel(b._id)}>✗ Cancel</button>
+                      <button className={styles.cancelBtn} disabled={cancelling === b._id} onClick={() => cancel(b._id)}>
+                        {cancelling === b._id ? "Cancelling…" : "✗ Cancel"}
+                      </button>
                     )}
                   </div>
                 </div>
@@ -195,7 +204,7 @@ export default function MyBookingsPage() {
                     <div className={styles.bizRow}>
                       <div className={styles.photo} style={{ background: COLORS[i % COLORS.length] }}>
                         {l.photos?.[0]?.url ? (
-                          <img src={l.photos[0].url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 10 }} />
+                          <img src={l.photos[0].url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 10 }} />
                         ) : (l.name || "B").charAt(0)}
                       </div>
                       <div>
@@ -209,14 +218,15 @@ export default function MyBookingsPage() {
                     <button
                       className={styles.cancelBtn}
                       style={{ flexShrink: 0 }}
+                      disabled={unsaving === l._id}
                       onClick={(e) => { e.stopPropagation(); handleUnsave(l._id); }}
                     >
-                      🗑 Remove
+                      {unsaving === l._id ? "Removing…" : "🗑 Remove"}
                     </button>
                   </div>
                   <div className={styles.actions} onClick={(e) => e.stopPropagation()}>
-                    <button className={styles.callBtn} onClick={() => window.open(`tel:${l.phone}`)}>📞 Call</button>
-                    <button className={styles.waBtn} onClick={() => { const num = l.whatsapp || l.phone; if (num) window.open(`https://wa.me/91${num}`); }}>💬 WhatsApp</button>
+                    <button className={styles.callBtn} onClick={() => { if (l.phone) window.open(`tel:${l.phone}`); else toast.error("No phone number available"); }}>📞 Call</button>
+                    <button className={styles.waBtn} onClick={() => { const num = (l.whatsapp || l.phone || "").replace(/\D/g, ""); if (num) window.open(`https://wa.me/91${num}`); else toast.error("No phone number available"); }}>💬 WhatsApp</button>
                   </div>
                 </div>
               ))}

@@ -12,10 +12,8 @@ export default function PaymentStatusPage() {
   const params     = useSearchParams();
   const router     = useRouter();
   const txnId      = params.get("txn");
-  const initStatus = params.get("status"); // "success" when redirected after Razorpay callback
-
   const { refreshUser } = useAuth();
-  const [status, setStatus] = useState(initStatus === "success" ? "paid" : "pending");
+  const [status, setStatus] = useState("pending"); // always verify with backend before showing success
   const [error,  setError]  = useState(null);
   const [countdown, setCountdown] = useState(4);
   const pollRef = useRef(0);
