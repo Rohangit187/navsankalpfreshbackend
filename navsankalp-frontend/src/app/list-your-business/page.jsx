@@ -78,7 +78,16 @@ export default function ListYourBusinessPage() {
 
   // ── Load plans & categories ───────────────────────────────
   const fetchPlans = () => {
-    api.get('/plans').then(d => setPlans(d.plans || [])).catch(() => {});
+    api.get('/plans').then(d => {
+      const fresh = d.plans || [];
+      setPlans(fresh);
+      // Sync selectedPlan with fresh price in case admin updated it
+      setSelectedPlan(prev => {
+        if (!prev) return prev;
+        const updated = fresh.find(p => p._id === prev._id);
+        return updated || prev;
+      });
+    }).catch(() => {});
   };
   useEffect(() => {
     fetchPlans();
