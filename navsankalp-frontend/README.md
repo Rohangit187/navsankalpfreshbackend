@@ -1,6 +1,6 @@
-# Nav Sankalp — Frontend v2
+# Navsankalp — Frontend v2
 
-JustDial-style local business directory built with Next.js 14 App Router.
+Local business directory built with Next.js 14 App Router.
 Design: Navy `#1B3A6B` + Orange `#E8763A` — your exact brand colors.
 
 ---
@@ -67,7 +67,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcdef
 - Browse 15 categories with subcategory filters
 - GPS-based nearby search with radius slider
 - Business detail with photos, hours, reviews
-- One-tap Call, WhatsApp, Book, Get Quote
+- One-tap Call, Book, Get Quote
 - Star rating + review system
 - My Bookings — view and cancel bookings
 
@@ -75,14 +75,14 @@ NEXT_PUBLIC_FIREBASE_APP_ID=1:123456789:web:abcdef
 - Free listing registration (2-step form)
 - Owner Dashboard with 4 tabs:
   - **Leads** — all enquiries with type badges
-  - **Bookings** — accept/reject with WhatsApp notification
+  - **Bookings** — accept/reject with email notification
   - **My Listings** — edit, view, toggle booking
   - **Analytics** — views, calls, WA clicks, bookings
 - Add listing with hours, photos, booking toggle
 
 ### For Admin
 - Pending approval table with search by name
-- Approve → owner gets WhatsApp notification
+- Approve → owner gets email notification
 - Reject with reason
 - Hide listing (soft hide — not shown to public)
 - Hide / delete reviews
@@ -122,7 +122,7 @@ After Firebase login:
 
 Run the backend first:
 ```bash
-cd justdial-backend-v2
+cd navsankalp-backend
 npm install
 cp .env.example .env  # fill keys
 npm run dev           # API on :5000
@@ -168,7 +168,7 @@ src/
 --navy:   #1B3A6B  /* Primary — trust, structure */
 --orange: #E8763A  /* Action — CTA, accents */
 --green:  #16a34a  /* Success — ratings, open */
---wa:     #25D366  /* WhatsApp green */
+--green-alt: #25D366  /* Secondary green */
 ```
 
 ---

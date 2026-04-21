@@ -408,7 +408,7 @@ export default function ListYourBusinessPage() {
         {step === 1 && (
           <div>
             <h2 className={styles.cardTitle}>Choose Your Plan</h2>
-            <p className={styles.cardSub}>One-time payment · Listing active for 1 year · Pending admin approval</p>
+            <p className={styles.cardSub}>One-time payment · Lifetime listing · Pending admin approval</p>
 
             {plans.length === 0 && (
               <div style={{ textAlign:"center", padding:"32px 0", color:"var(--muted)" }}>
@@ -790,7 +790,7 @@ export default function ListYourBusinessPage() {
 
             <div className={styles.orderBox}>
               <div className={styles.orderRow}><span>Plan</span><strong>{selectedPlan.name}</strong></div>
-              <div className={styles.orderRow}><span>Validity</span><strong>{selectedPlan.validityDays || 365} days</strong></div>
+              <div className={styles.orderRow}><span>Validity</span><strong>Lifetime</strong></div>
               <div className={styles.orderRow}><span>Original price</span><span>₹{selectedPlan.originalPrice.toLocaleString()}</span></div>
               <div className={styles.orderRow}>
                 <span>Discount</span>

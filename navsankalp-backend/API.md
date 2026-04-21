@@ -1,4 +1,4 @@
-# JustDial Backend v2 — Full API Reference
+# Navsankalp Backend — Full API Reference
 
 Base URL: `http://localhost:5000/api`
 Auth header: `Authorization: Bearer <firebase_id_token>`
@@ -140,8 +140,8 @@ Booking status flow: `pending` → `confirmed` or `rejected` or `cancelled`
 - Admin: hide/unhide review (soft hide)
 - Admin: soft delete users, listings, reviews, bookings
 - Admin: add internal notes to listing
-- Admin: approve listing notifies owner via WhatsApp
-- Owner: full stats per listing (views, leads, calls, whatsapp clicks, bookings)
-- WhatsApp notifications for all booking events
-- Event tracking (call, whatsapp, share clicks)
-- Payment model kept (commented) for future Razorpay integration
+- Admin: approve listing notifies owner via Email
+- Owner: full stats per listing (views, leads, calls, bookings)
+- Email notifications for all booking events
+- Event tracking (call, share clicks)
+- Razorpay payment integration
