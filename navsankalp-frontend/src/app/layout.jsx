@@ -15,7 +15,11 @@ export const metadata = {
     "Navsankalp — Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate, Plumbers, Hotels, Lawyers, Gyms and more near you. Book appointments online. Dil se Dhondo, Yahi Mile.",
   themeColor: "#1B3A6B",
   icons: {
-    icon: "/logo.jpeg",
+    icon: [
+      { url: "/icon.png", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: "/icon.png",
   },
   keywords: [
     "local business directory Jaipur",
@@ -83,13 +87,15 @@ const jsonLd = {
       "@id": "https://navsankalp.com/#website",
       url: "https://navsankalp.com",
       name: "Navsankalp",
-      description: "Dil se Dhondo, Yahi Mile — Jaipur's Local Business Directory",
+      description:
+        "Dil se Dhondo, Yahi Mile — Jaipur's Local Business Directory",
       publisher: { "@id": "https://navsankalp.com/#organization" },
       potentialAction: {
         "@type": "SearchAction",
         target: {
           "@type": "EntryPoint",
-          urlTemplate: "https://navsankalp.com/search?q={search_term_string}&city=Jaipur",
+          urlTemplate:
+            "https://navsankalp.com/search?q={search_term_string}&city=Jaipur",
         },
         "query-input": "required name=search_term_string",
       },
