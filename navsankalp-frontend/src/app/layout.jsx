@@ -9,17 +9,18 @@ import Footer from "@/components/layout/Footer";
 import OutOfJaipurModal from "@/components/ui/OutOfJaipurModal";
 import "@/styles/globals.css";
 
+export const viewport = {
+  themeColor: "#1B3A6B",
+}
+
 export const metadata = {
   title: "Navsankalp — Dil se Dhondo, Yahi Mile",
   description:
     "Navsankalp — Jaipur's trusted local business directory. Find Doctors, Restaurants, Salons, Real Estate, Plumbers, Hotels, Lawyers, Gyms and more near you. Book appointments online. Dil se Dhondo, Yahi Mile.",
-  themeColor: "#1B3A6B",
   icons: {
-    icon: [
-      { url: "/icon.png", type: "image/png" },
-      { url: "/favicon.ico", sizes: "any" },
-    ],
+    icon: "/icon.png",
     apple: "/icon.png",
+    shortcut: "/icon.png",
   },
   keywords: [
     "local business directory Jaipur",
