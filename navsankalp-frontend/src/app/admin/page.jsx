@@ -22,6 +22,7 @@ const TABS = [
   { id: "coupons",   icon: "🎟", label: "Coupons" },
   { id: "uiconfig",  icon: "🎨", label: "UI Config" },
   { id: "intent",    icon: "🧠", label: "Search Intel" },
+  { id: "payments",  icon: "💳", label: "Payments" },
   { id: "support",   icon: "🎫", label: "Support" },
 ];
 
@@ -132,6 +133,13 @@ export default function AdminPage() {
   const [pendingLoading, setPendingLoading]     = useState(false);
   const [contactNote, setContactNote]     = useState("");
   const [contactingId, setContactingId]   = useState(null);
+
+  // ── Payments ───────────────────────────────────────────
+  const [payments, setPayments]           = useState([]);
+  const [payTotal, setPayTotal]           = useState(0);
+  const [payPage, setPayPage]             = useState(1);
+  const [payStatus, setPayStatus]         = useState("all");
+  const [payLoading, setPayLoading]       = useState(false);
   const [expandedAttempts, setExpandedAttempts] = useState(null); // lead _id whose attempts are shown
 
   // ── Support Tickets ────────────────────────────────────────────────────────
@@ -650,6 +658,21 @@ export default function AdminPage() {
     finally { setIntentLoading(false); }
   };
   useEffect(() => { if (tab === "intent" && isAdmin) fetchIntent(); }, [tab, intentDays, isAdmin]);
+
+  // ── Payments ───────────────────────────────────────────
+  const fetchPayments = async (page = 1) => {
+    setPayLoading(true);
+    try {
+      const params = { page, limit: 30 };
+      if (payStatus !== "all") params.status = payStatus;
+      const d = await api.get("/admin/payments", { params });
+      setPayments(d.payments || []);
+      setPayTotal(d.total || 0);
+      setPayPage(page);
+    } catch { }
+    setPayLoading(false);
+  };
+  useEffect(() => { if (tab === "payments" && isAdmin) fetchPayments(1); }, [tab, payStatus, isAdmin]);
 
   // ── Pending leads handlers ──────────────────────────────
   const fetchPendingLeads = async (page = 1) => {
@@ -1920,6 +1943,82 @@ export default function AdminPage() {
                 )}
               </div>
 
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── PAYMENTS ─────────────────────────────────────── */}
+      {tab === "payments" && (
+        <div className={styles.section}>
+          <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:16, flexWrap:"wrap", gap:10 }}>
+            <div>
+              <div className={styles.secHead} style={{ marginBottom:2 }}>💳 Payment Records</div>
+              <p style={{ fontSize:11, color:"var(--muted)", margin:0 }}>{payTotal} total · showing page {payPage}</p>
+            </div>
+            <select value={payStatus} onChange={e => { setPayStatus(e.target.value); setPayPage(1); }}
+              style={{ padding:"6px 12px", borderRadius:8, border:"1px solid #e5e7eb", fontSize:13 }}>
+              <option value="all">All Payments</option>
+              <option value="paid">✅ Paid</option>
+              <option value="created">⏳ Initiated</option>
+              <option value="failed">❌ Failed</option>
+              <option value="refunded">↩️ Refunded</option>
+            </select>
+          </div>
+
+          {payLoading ? <p style={{ color:"var(--muted)", fontSize:13 }}>Loading…</p> : payments.length === 0 ? (
+            <p style={{ textAlign:"center", color:"var(--muted)", padding:32, fontSize:13 }}>No payments found</p>
+          ) : (
+            <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+              {payments.map(p => {
+                const statusColor = p.status==="paid" ? { bg:"#dcfce7", fg:"#15803d" } : p.status==="failed" ? { bg:"#fee2e2", fg:"#b91c1c" } : p.status==="refunded" ? { bg:"#fef9c3", fg:"b45309" } : { bg:"#f3f4f6", fg:"#6b7280" };
+                return (
+                  <div key={p._id} style={{ background:"white", borderRadius:12, border:"1px solid var(--border)", padding:"14px 16px" }}>
+                    {/* Row 1: status badge + amount + date */}
+                    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8, flexWrap:"wrap", gap:6 }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                        <span style={{ padding:"3px 10px", borderRadius:20, fontSize:11, fontWeight:700, background:statusColor.bg, color:statusColor.fg }}>{p.status}</span>
+                        <span style={{ fontWeight:800, fontSize:16, color:"var(--navy)" }}>₹{(p.amount||0).toLocaleString()}</span>
+                        {p.discountAmount > 0 && <span style={{ fontSize:11, color:"#16a34a" }}>−₹{p.discountAmount} off</span>}
+                      </div>
+                      <span style={{ fontSize:11, color:"var(--muted)" }}>{new Date(p.createdAt).toLocaleDateString("en-IN", { day:"numeric", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}</span>
+                    </div>
+                    {/* Row 2: business + owner */}
+                    <div style={{ display:"flex", gap:16, flexWrap:"wrap", marginBottom:6 }}>
+                      <div>
+                        <div style={{ fontSize:10, color:"var(--muted)", marginBottom:1 }}>BUSINESS</div>
+                        <div style={{ fontWeight:700, fontSize:13 }}>{p.listing?.name || <span style={{ color:"var(--muted)" }}>Not linked</span>}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize:10, color:"var(--muted)", marginBottom:1 }}>OWNER</div>
+                        <div style={{ fontSize:12 }}>{p.user?.name || "—"}</div>
+                        {p.user?.phone && <div style={{ fontSize:11, color:"var(--muted)" }}>{p.user.phone}</div>}
+                      </div>
+                      <div>
+                        <div style={{ fontSize:10, color:"var(--muted)", marginBottom:1 }}>PLAN</div>
+                        <div style={{ fontSize:12 }}>{p.plan?.name || "—"}</div>
+                      </div>
+                      {p.coupon && <div>
+                        <div style={{ fontSize:10, color:"var(--muted)", marginBottom:1 }}>COUPON</div>
+                        <div style={{ fontSize:12, color:"#16a34a", fontWeight:700 }}>{p.coupon}</div>
+                      </div>}
+                    </div>
+                    {/* Row 3: Razorpay IDs */}
+                    <div style={{ fontSize:10, color:"var(--muted)", fontFamily:"monospace", wordBreak:"break-all" }}>
+                      Order: {p.merchantTransactionId || "—"}
+                      {p.gatewayPaymentId && <> · Pay: {p.gatewayPaymentId}</>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {payTotal > 30 && (
+            <div style={{ display:"flex", gap:8, marginTop:14, justifyContent:"center" }}>
+              {payPage > 1 && <button className={styles.pageBtn} onClick={() => fetchPayments(payPage - 1)}>← Prev</button>}
+              <span style={{ fontSize:12, padding:"6px 10px" }}>Page {payPage} of {Math.ceil(payTotal/30)}</span>
+              {payPage < Math.ceil(payTotal/30) && <button className={styles.pageBtn} onClick={() => fetchPayments(payPage + 1)}>Next →</button>}
             </div>
           )}
         </div>

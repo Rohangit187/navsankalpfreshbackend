@@ -584,28 +584,32 @@ export default function ListingDetailPage() {
                 </div>
               )}
 
-              {listing.googleMapLink && (
-                <div className={styles.infoRow}>
-                  <div className={styles.infoIcon}>🗺️</div>
-                  <div>
-                    <div className={styles.infoLabel}>Google Maps</div>
-                    <div className={styles.infoVal}>
-                      <a
-                        href={listing.googleMapLink}
-                        target="_blank" rel="noreferrer"
-                        style={{
-                          display: "inline-flex", alignItems: "center", gap: 5,
-                          color: "#1a73e8", fontWeight: 700, fontSize: 12,
-                          textDecoration: "none"
-                        }}
-                      >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 14 8 14s8-8.75 8-14a8 8 0 0 0-8-8z"/></svg>
-                        View on Google Maps
-                      </a>
+              {(listing.googleMapLink || listing.location?.coordinates?.length === 2) && (() => {
+                const [lng2, lat2] = listing.location?.coordinates || [];
+                const directionsUrl = listing.googleMapLink || (lat2 && lng2 ? `https://www.google.com/maps/dir/?api=1&destination=${lat2},${lng2}` : null);
+                return directionsUrl ? (
+                  <div className={styles.infoRow}>
+                    <div className={styles.infoIcon}>🗺️</div>
+                    <div>
+                      <div className={styles.infoLabel}>Google Maps</div>
+                      <div className={styles.infoVal}>
+                        <a
+                          href={directionsUrl}
+                          target="_blank" rel="noreferrer"
+                          style={{
+                            display: "inline-flex", alignItems: "center", gap: 5,
+                            color: "#1a73e8", fontWeight: 700, fontSize: 12,
+                            textDecoration: "none"
+                          }}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 14 8 14s8-8.75 8-14a8 8 0 0 0-8-8z"/></svg>
+                          Get Directions on Google Maps
+                        </a>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                ) : null;
+              })()}
               {listing.website && (
                 <div className={styles.infoRow}>
                   <div className={styles.infoIcon}>🌐</div>

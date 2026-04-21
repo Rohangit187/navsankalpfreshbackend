@@ -84,6 +84,29 @@ router.delete("/reviews/:id", adminDeleteReview); // soft delete review
 // ── Analytics ─────────────────────────────────────────────
 router.get("/analytics", adminAnalytics);
 
+// ── Payments ──────────────────────────────────────────────
+router.get("/payments", async (req, res) => {
+  try {
+    const Payment = require('../models/Payment')
+    const { status, page = 1, limit = 30 } = req.query
+    const filter = {}
+    if (status && status !== 'all') filter.status = status
+    const skip = (Number(page) - 1) * Number(limit)
+    const [docs, total] = await Promise.all([
+      Payment.find(filter)
+        .populate('user', 'name email phone')
+        .populate('plan', 'name')
+        .populate('listing', 'name isApproved')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(Number(limit))
+        .lean(),
+      Payment.countDocuments(filter),
+    ])
+    res.json({ payments: docs, total, page: Number(page), pages: Math.ceil(total / Number(limit)) })
+  } catch (err) { res.status(500).json({ error: err.message }) }
+})
+
 
 // ── Category Config ────────────────────────────────────────
 router.get("/settings/categories", getAdminCategories);
