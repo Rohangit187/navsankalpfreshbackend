@@ -21,8 +21,8 @@ const pendingListingSchema = new mongoose.Schema(
         'contact',             // captured name/phone/email — not yet logged in
         'plan_selected',       // chose a plan (logged in)
         'details_filled',      // submitted listing form
-        'payment_initiated',   // sent to PhonePe
-        'payment_failed',      // PhonePe returned failure
+        'payment_initiated',   // sent to Razorpay
+        'payment_failed',      // Razorpay returned failure
         'completed',           // paid + listing created
       ],
       default: 'contact',

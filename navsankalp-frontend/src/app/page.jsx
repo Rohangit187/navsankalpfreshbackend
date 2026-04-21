@@ -706,25 +706,6 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Stats bar — commented out
-      <div className={styles.statsBar}>
-        {[
-          { num: "500+", label: "Businesses", icon: "🏢" },
-          { num: "15+",  label: "Categories", icon: "📂" },
-          { num: "4.8★", label: "Avg Rating",  icon: "⭐" },
-          { num: "₹1999", label: "Premium Listing", icon: "💎" },
-        ].map((s, i, arr) => (
-          <div key={s.label} className={styles.statsBarGroup}>
-            <div className={styles.statsBarItem}>
-              <span className={styles.statsBarIcon}>{s.icon}</span>
-              <span className={styles.statsBarNum}>{s.num}</span>
-              <span className={styles.statsBarLabel}>{s.label}</span>
-            </div>
-            {i < arr.length - 1 && <div className={styles.statsBarDiv} />}
-          </div>
-        ))}
-      </div>
-      */}
 
         <div className={styles.main}>
           {/* ── TRUST STRIP ── */}

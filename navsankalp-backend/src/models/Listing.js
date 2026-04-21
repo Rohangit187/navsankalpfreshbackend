@@ -10,7 +10,7 @@ const hoursSchema = new mongoose.Schema({
 
 const listingSchema = new mongoose.Schema(
   {
-    owner:       { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    owner:       { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     name:        { type: String, required: true, trim: true },
     slug:        { type: String, unique: true, lowercase: true },
     description: { type: String, maxlength: 2000 },

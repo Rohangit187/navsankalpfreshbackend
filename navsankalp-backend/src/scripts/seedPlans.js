@@ -27,11 +27,11 @@ async function seed() {
     order:           0,
     isActive:        true,
     features: [
-      '1 year premium listing',
+      'Lifetime premium listing',
       'Appear in top search results',
       'Unlimited photo uploads',
       'Online booking management',
-      'WhatsApp & call leads',
+      'Call & message leads',
       'Analytics dashboard',
       'Admin-verified badge',
     ],

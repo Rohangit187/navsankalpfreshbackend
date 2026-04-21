@@ -15,7 +15,7 @@ const templates = require("./emailTemplates");
 const sendEmail = async ({ to, subject, html }) => {
   if (!to) return;
   // Lazily build FROM so it always uses the current env (not a stale module-load snapshot)
-  const from = `"${process.env.APP_NAME || 'Nav Sankalp'}" <${process.env.SMTP_FROM || 'noreply@navsankalp.com'}>`;
+  const from = `"${process.env.APP_NAME || 'Navsankalp'}" <${process.env.SMTP_FROM || 'noreply@navsankalp.com'}>`;
   // If no SMTP credentials configured → just log (never throws)
   if (!process.env.SMTP_USER || process.env.SMTP_USER === 'your_mailtrap_user') {
     console.log(`[EMAIL-MOCK] To: ${to} | Subject: ${subject}`);

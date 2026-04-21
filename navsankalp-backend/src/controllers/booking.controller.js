@@ -21,8 +21,10 @@ const createBooking = async (req, res) => {
       return res.status(422).json({ error: 'date, time, contactName, contactPhone are required' })
     }
 
-    // Reject bookings for past dates or past times on today
-    const today = new Date().toISOString().slice(0, 10)
+    // Reject bookings for past dates or past times on today (IST = UTC+5:30)
+    const IST_OFFSET = 5.5 * 60 * 60 * 1000
+    const nowIST = new Date(Date.now() + IST_OFFSET)
+    const today = nowIST.toISOString().slice(0, 10)
     if (date < today) {
       return res.status(400).json({ error: 'Cannot book for a past date' })
     }
@@ -32,8 +34,8 @@ const createBooking = async (req, res) => {
         let [h, m] = timePart.split(':').map(Number)
         if (period === 'PM' && h !== 12) h += 12
         if (period === 'AM' && h === 12) h = 0
-        const now = new Date()
-        if (h * 60 + (m || 0) <= now.getHours() * 60 + now.getMinutes()) {
+        const nowMinutes = nowIST.getUTCHours() * 60 + nowIST.getUTCMinutes()
+        if (h * 60 + (m || 0) <= nowMinutes) {
           return res.status(400).json({ error: 'Please select a future time for today' })
         }
       }

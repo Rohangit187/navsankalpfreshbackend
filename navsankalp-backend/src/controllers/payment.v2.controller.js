@@ -338,6 +338,7 @@ const paymentCallback = async (req, res) => {
     payment.gatewayPaymentId = razorpay_payment_id;
     payment.gatewayResponse  = { razorpay_order_id, razorpay_payment_id, razorpay_signature };
     payment.paidAt           = new Date();
+    payment.markModified("gatewayResponse");
     await payment.save();
 
     const pending = await PendingListing.findById(payment.pendingListing).populate("plan");
@@ -360,7 +361,7 @@ const paymentCallback = async (req, res) => {
 
     res.json({ success: true });
   } catch (err) {
-    console.error("[Razorpay] callback error:", err.message);
+    console.error("[Razorpay] callback error:", err.message, err.stack);
     res.status(500).json({ error: "Payment verification failed" });
   }
 };
@@ -402,7 +403,7 @@ const checkPaymentStatus = async (req, res) => {
         return res.json({ status: "paid", listing: updated?.listing || null });
       }
     } catch (e) {
-      console.error("[Razorpay] order fetch error:", e.message);
+      console.error("[Razorpay] order fetch error:", e?.error?.description || e?.message || JSON.stringify(e));
     }
 
     res.json({ status: payment.status, listing: null });
@@ -470,12 +471,12 @@ async function _convertToListing(pending, payment) {
     await PendingListing.findByIdAndUpdate(
       pending._id,
       {
-        stage: "completed",
-        paymentStatus: "paid",
-        paidAt: new Date(),
-        listing: listing._id,
-        paymentResponse: payment.gatewayResponse,
         $set: {
+          stage: "completed",
+          paymentStatus: "paid",
+          paidAt: new Date(),
+          listing: listing._id,
+          paymentResponse: payment.gatewayResponse,
           "paymentAttempts.$[elem].outcome": "paid",
           "paymentAttempts.$[elem].resolvedAt": new Date(),
         },

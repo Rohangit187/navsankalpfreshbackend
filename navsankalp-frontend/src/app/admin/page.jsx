@@ -1315,7 +1315,7 @@ export default function AdminPage() {
               <label className={styles.adminLabel}>Features (one per line)</label>
               <textarea className={styles.adminInput} rows={5} value={planForm.features}
                 onChange={e => setPlanForm(p => ({ ...p, features: e.target.value }))}
-                placeholder={"1 year listing\nUnlimited photo uploads\nBooking management\nAnalytics dashboard\nAdmin-verified badge"} />
+                placeholder={"Lifetime listing\nUnlimited photo uploads\nBooking management\nAnalytics dashboard\nAdmin-verified badge"} />
             </div>
             <div style={{ display:"flex", gap:10, marginTop:14 }}>
               <button className={styles.modalBtn} style={{ background:"var(--orange)" }} onClick={savePlan} disabled={planLoading}>
