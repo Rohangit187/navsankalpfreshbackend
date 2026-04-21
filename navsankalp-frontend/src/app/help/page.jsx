@@ -372,7 +372,7 @@ export default function HelpPage() {
           <div className={styles.faqGrid}>
             {[
               { q: "How long does it take to resolve?", a: "Most tickets are resolved within 24–48 hours." },
-              { q: "Can I attach a screenshot?", a: "Describe the issue in detail for now. Screenshot support coming soon." },
+              { q: "Can I attach a screenshot?", a: "Please describe the issue in detail and our support team will assist you." },
               { q: "Can I update my complaint?", a: "Yes — open the ticket thread and add a reply with more details." },
               { q: "Who can see my complaint?", a: "Only you and our support team can see the details of your ticket." },
             ].map((f, i) => (

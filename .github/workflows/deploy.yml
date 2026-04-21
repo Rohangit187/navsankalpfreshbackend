@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       commit_sha:
-        description: 'Commit SHA to deploy (leave empty for latest)'
+        description: "Commit SHA to deploy (leave empty for latest)"
         required: false
-        default: ''
+        default: ""
 
 jobs:
   deploy:
@@ -22,6 +22,7 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_KEY }}
+          command_timeout: 30m
           script: |
             set -e
             cd ~/Navsankalp
@@ -37,7 +38,7 @@ jobs:
 
             echo "--- Installing backend dependencies ---"
             cd navsankalp-backend
-            npm install --production
+            npm install --omit=dev
 
             echo "--- Installing frontend dependencies ---"
             cd ../navsankalp-frontend
@@ -45,7 +46,7 @@ jobs:
             npm install sharp
 
             echo "--- Building frontend ---"
-            npm run build
+            NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="--max_old_space_size=2048" npm run build
 
             echo "--- Restarting PM2 processes ---"
             pm2 restart api

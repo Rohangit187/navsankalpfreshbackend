@@ -118,7 +118,7 @@ const approveListing = async (req, res) => {
     // Invalidate cache
     try { await redisClient.del(`listing:${listing._id}`) } catch (_) {}
 
-    // Notify owner via WhatsApp + Email
+    // Notify owner via Email
     if (listing.owner?.phone) {
       if (approved) notify.listingApproved(listing.owner.phone, listing.name).catch(() => {})
       else notify.listingRejected(listing.owner.phone, listing.name, listing.rejectionReason).catch(() => {})
