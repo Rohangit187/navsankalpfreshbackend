@@ -593,18 +593,22 @@ export default function ListingDetailPage() {
                     <div>
                       <div className={styles.infoLabel}>Google Maps</div>
                       <div className={styles.infoVal}>
-                        <a
-                          href={directionsUrl}
-                          target="_blank" rel="noreferrer"
-                          style={{
-                            display: "inline-flex", alignItems: "center", gap: 5,
-                            color: "#1a73e8", fontWeight: 700, fontSize: 12,
-                            textDecoration: "none"
-                          }}
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 14 8 14s8-8.75 8-14a8 8 0 0 0-8-8z"/></svg>
-                          Get Directions on Google Maps
-                        </a>
+                        {user ? (
+                          <a
+                            href={directionsUrl}
+                            target="_blank" rel="noreferrer"
+                            style={{
+                              display: "inline-flex", alignItems: "center", gap: 5,
+                              color: "#1a73e8", fontWeight: 700, fontSize: 12,
+                              textDecoration: "none"
+                            }}
+                          >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 14 8 14s8-8.75 8-14a8 8 0 0 0-8-8z"/></svg>
+                            Get Directions on Google Maps
+                          </a>
+                        ) : (
+                          <span style={{ color:"var(--muted)", fontStyle:"italic", fontSize:12 }}>🔒 Login to get directions</span>
+                        )}
                       </div>
                     </div>
                   </div>
