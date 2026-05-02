@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View, Text, ScrollView, TouchableOpacity,
   StyleSheet, ActivityIndicator, Linking, Alert, TextInput,
-  Dimensions, Modal, FlatList, RefreshControl, Share,
+  Dimensions, Modal, FlatList, RefreshControl, Share, Keyboard,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -57,6 +57,18 @@ export default function ListingDetailScreen({ route, navigation }) {
   const [reviewText, setReviewText]     = useState('');
   const [submitting, setSubmitting]     = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const scrollViewRef    = useRef(null);
+  const showReviewFormRef = useRef(false);
+
+  useEffect(() => { showReviewFormRef.current = showReviewForm; }, [showReviewForm]);
+
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      if (!showReviewFormRef.current) return;
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    });
+    return () => sub.remove();
+  }, []);
   const [reviewSort, setReviewSort]         = useState('newest');
   const [refreshing, setRefreshing]         = useState(false);
   const [saved, setSaved]                   = useState(false);
@@ -197,7 +209,10 @@ export default function ListingDetailScreen({ route, navigation }) {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView
+        ref={scrollViewRef}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={true}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -423,6 +438,7 @@ export default function ListingDetailScreen({ route, navigation }) {
                   {reviewRating > 0 && <Text style={styles.starLabel}>{STAR_LABELS[reviewRating]}</Text>}
                 </View>
                 <TextInput
+
                   style={styles.reviewInput}
                   placeholder="Share your experience…"
                   placeholderTextColor={COLORS.muted}

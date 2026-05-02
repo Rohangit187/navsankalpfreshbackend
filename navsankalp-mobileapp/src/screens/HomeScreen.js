@@ -328,6 +328,7 @@ export default function HomeScreen({ navigation }) {
                   </View>
                 </LinearGradient>
             }
+            <LinearGradient colors={['transparent','transparent','rgba(0,0,0,0.55)']} locations={[0,0.4,1]} style={StyleSheet.absoluteFill} />
             {b.rating > 0 && <View style={styles.ratingBadge}><Text style={styles.ratingBadgeText}>★ {b.rating.toFixed(1)}</Text></View>}
             {b.isApproved && <View style={styles.verBadge}><Text style={styles.verBadgeText}>✓ Verified</Text></View>}
           </View>
@@ -338,9 +339,28 @@ export default function HomeScreen({ navigation }) {
           </View>
           {!isPlaceholder && (
             <View style={styles.cardActions}>
-              {b.phone && <TouchableOpacity style={styles.actionCall} onPress={() => callBusiness(b.phone)}><Text style={styles.actionCallText}>📞 Call</Text></TouchableOpacity>}
-              {b.bookingEnabled && <TouchableOpacity style={styles.actionBook} onPress={() => goListing(b._id)}><Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} /><Text style={styles.actionBookText}>Book</Text></TouchableOpacity>}
-              <TouchableOpacity style={styles.actionShare} onPress={() => shareBusiness(b)}><Text style={styles.actionShareText}>⤴ Share</Text></TouchableOpacity>
+              {b.phone && (
+                <>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => callBusiness(b.phone)}>
+                    <Ionicons name="call" size={12} color={COLORS.navy} />
+                    <Text style={styles.actionBtnText}>Call</Text>
+                  </TouchableOpacity>
+                  <View style={styles.actionDivider} />
+                </>
+              )}
+              {b.bookingEnabled && (
+                <>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => goListing(b._id)}>
+                    <Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} />
+                    <Text style={[styles.actionBtnText, { color: COLORS.orange }]}>Book</Text>
+                  </TouchableOpacity>
+                  <View style={styles.actionDivider} />
+                </>
+              )}
+              <TouchableOpacity style={styles.actionBtn} onPress={() => shareBusiness(b)}>
+                <Ionicons name="share-social-outline" size={12} color={COLORS.muted} />
+                <Text style={[styles.actionBtnText, { color: COLORS.muted }]}>Share</Text>
+              </TouchableOpacity>
             </View>
           )}
         </TouchableOpacity>
@@ -368,6 +388,7 @@ export default function HomeScreen({ navigation }) {
                   </View>
                 </LinearGradient>
             }
+            <LinearGradient colors={['transparent','transparent','rgba(0,0,0,0.55)']} locations={[0,0.4,1]} style={StyleSheet.absoluteFill} />
             {b.rating > 0 && <View style={styles.ratingBadge}><Text style={styles.ratingBadgeText}>★ {b.rating.toFixed(1)}</Text></View>}
             {b.isApproved && <View style={styles.verBadge}><Text style={styles.verBadgeText}>✓ Verified</Text></View>}
             {offerText ? <View style={styles.offerBadge}><Text style={styles.offerBadgeText} numberOfLines={1}>🏷 {offerText}</Text></View> : null}
@@ -379,9 +400,28 @@ export default function HomeScreen({ navigation }) {
           </View>
           {!isPlaceholder && (
             <View style={styles.cardActions}>
-              {b.phone && <TouchableOpacity style={styles.actionCall} onPress={() => callBusiness(b.phone)}><Text style={styles.actionCallText}>📞 Call</Text></TouchableOpacity>}
-              {b.bookingEnabled && <TouchableOpacity style={styles.actionBook} onPress={() => goListing(b._id)}><Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} /><Text style={styles.actionBookText}>Book</Text></TouchableOpacity>}
-              <TouchableOpacity style={styles.actionShare} onPress={() => shareBusiness(b)}><Text style={styles.actionShareText}>⤴ Share</Text></TouchableOpacity>
+              {b.phone && (
+                <>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => callBusiness(b.phone)}>
+                    <Ionicons name="call" size={12} color={COLORS.navy} />
+                    <Text style={styles.actionBtnText}>Call</Text>
+                  </TouchableOpacity>
+                  <View style={styles.actionDivider} />
+                </>
+              )}
+              {b.bookingEnabled && (
+                <>
+                  <TouchableOpacity style={styles.actionBtn} onPress={() => goListing(b._id)}>
+                    <Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} />
+                    <Text style={[styles.actionBtnText, { color: COLORS.orange }]}>Book</Text>
+                  </TouchableOpacity>
+                  <View style={styles.actionDivider} />
+                </>
+              )}
+              <TouchableOpacity style={styles.actionBtn} onPress={() => shareBusiness(b)}>
+                <Ionicons name="share-social-outline" size={12} color={COLORS.muted} />
+                <Text style={[styles.actionBtnText, { color: COLORS.muted }]}>Share</Text>
+              </TouchableOpacity>
             </View>
           )}
         </TouchableOpacity>
@@ -880,26 +920,26 @@ const styles = StyleSheet.create({
   secTitle:    { fontSize: 17, fontWeight: '900', color: COLORS.navy },
   seeAll:      { fontSize: 12, color: COLORS.orange, fontWeight: '800' },
 
-  hRow:        { flexDirection: 'row', gap: 0, paddingRight: 4 },
+  hRow:        { flexDirection: 'row', paddingBottom: 10, paddingTop: 4, paddingRight: 16 },
 
   /* Lifestyle / Featured card */
   lsCardWrap: {
     borderRadius: RADIUS.lg, backgroundColor: COLORS.white, marginRight: 12,
-    shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10, shadowRadius: 12, elevation: 5,
+    shadowColor: '#1B3A6B', shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16, shadowRadius: 14, elevation: 7,
   },
   lsCard:     { width: 160, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, overflow: 'hidden' },
-  lsCardImg:  { width: '100%', height: 120, overflow: 'hidden' },
-  lsCardBody: { padding: 10 },
-  lsCardName: { fontSize: 13, fontWeight: '700', color: COLORS.navy, marginBottom: 2 },
-  lsCardSub:  { fontSize: 11, color: COLORS.muted, marginBottom: 3 },
+  lsCardImg:  { width: '100%', height: 120 },
+  lsCardBody: { paddingHorizontal: 10, paddingTop: 9, paddingBottom: 8 },
+  lsCardName: { fontSize: 13, fontWeight: '800', color: '#0F172A', marginBottom: 2 },
+  lsCardSub:  { fontSize: 11, color: COLORS.muted, marginBottom: 2 },
   lsCardLoc:  { fontSize: 10, color: COLORS.muted },
 
   /* Offer card */
   offerCardWrap: {
     borderRadius: RADIUS.lg, backgroundColor: COLORS.white, marginRight: 12,
-    shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.10, shadowRadius: 12, elevation: 5,
+    shadowColor: '#1B3A6B', shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.16, shadowRadius: 14, elevation: 7,
   },
   offerCard:    { width: 170, backgroundColor: COLORS.white, borderRadius: RADIUS.lg, overflow: 'hidden' },
   offerCardImg: { width: '100%', height: 130, overflow: 'hidden' },
@@ -913,13 +953,10 @@ const styles = StyleSheet.create({
   verBadgeText: { color: COLORS.white, fontSize: 10, fontWeight: '800' },
 
   /* Card action row */
-  cardActions:  { flexDirection: 'row', backgroundColor: '#F8FAFC' },
-  actionCall:   { flex: 1, paddingVertical: 9, alignItems: 'center' },
-  actionCallText:{ fontSize: 11, color: COLORS.navy, fontWeight: '700' },
-  actionBook:   { flex: 1, paddingVertical: 9, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 4 },
-  actionBookText:{ fontSize: 11, color: COLORS.orange, fontWeight: '700' },
-  actionShare:  { flex: 1, paddingVertical: 9, alignItems: 'center' },
-  actionShareText:{ fontSize: 11, color: COLORS.muted, fontWeight: '700' },
+  cardActions:  { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#EEF2F7' },
+  actionBtn:    { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 10 },
+  actionBtnText:{ fontSize: 11, color: COLORS.navy, fontWeight: '700' },
+  actionDivider:{ width: 1, height: 18, backgroundColor: '#E2E8F0', alignSelf: 'center' },
 
   /* Offer sort pills */
   offerSortRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
