@@ -10,24 +10,30 @@
 const transporter = require("./mailer");
 const templates = require("./emailTemplates");
 
-
 // ── Core send wrapper ─────────────────────────────────────
 const sendEmail = async ({ to, subject, html }) => {
   if (!to) return;
   // Lazily build FROM so it always uses the current env (not a stale module-load snapshot)
-  const from = `"${process.env.APP_NAME || 'Navsankalp'}" <${process.env.SMTP_FROM || 'noreply@navsankalp.com'}>`;
+  const from = `"${process.env.APP_NAME || "Navsankalp"}" <${process.env.SMTP_FROM || "noreply@navsankalp.com"}>`;
   // If no SMTP credentials configured → just log (never throws)
-  if (!process.env.SMTP_USER || process.env.SMTP_USER === 'your_mailtrap_user') {
+  if (
+    !process.env.SMTP_USER ||
+    process.env.SMTP_USER === "your_mailtrap_user"
+  ) {
     console.log(`[EMAIL-MOCK] To: ${to} | Subject: ${subject}`);
     return;
   }
-  console.log(`[Email] Sending → ${to} | from: ${from} | host: ${process.env.SMTP_HOST}:${process.env.SMTP_PORT}`);
+  console.log(
+    `[Email] Sending → ${to} | from: ${from} | host: ${process.env.SMTP_HOST}:${process.env.SMTP_PORT}`,
+  );
   try {
     const info = await transporter.sendMail({ from, to, subject, html });
     console.log(`[Email] ✅ Sent → ${to} | ${subject} | ID: ${info.messageId}`);
   } catch (err) {
     console.error(`[Email] ❌ FAILED → ${to} | ${err.message}`);
-    console.error(`[Email] SMTP config: host=${process.env.SMTP_HOST} port=${process.env.SMTP_PORT} user=${process.env.SMTP_USER}`);
+    console.error(
+      `[Email] SMTP config: host=${process.env.SMTP_HOST} port=${process.env.SMTP_PORT} user=${process.env.SMTP_USER}`,
+    );
   }
 };
 
@@ -210,29 +216,58 @@ const mail = {
   /** Booking request received (pending) — to customer */
   bookingPending: ({ to, customerName, listingName, date, time }) => {
     if (!to) return;
-    const { subject, html } = templates.bookingPending({ customerName, listingName, date, time });
+    const { subject, html } = templates.bookingPending({
+      customerName,
+      listingName,
+      date,
+      time,
+    });
     return sendEmail({ to, subject, html });
   },
 
   /** Booking cancelled — confirmation to the customer who cancelled */
   bookingCancelledUser: ({ to, customerName, listingName, date, time }) => {
     if (!to) return;
-    const { subject, html } = templates.bookingCancelledUser({ customerName, listingName, date, time });
+    const { subject, html } = templates.bookingCancelledUser({
+      customerName,
+      listingName,
+      date,
+      time,
+    });
     return sendEmail({ to, subject, html });
   },
 
   /** New support ticket → admin */
-  ticketCreated: ({ ticketId, name, email, category, subject: ticketSubject, message }) => {
+  ticketCreated: ({
+    ticketId,
+    name,
+    email,
+    category,
+    subject: ticketSubject,
+    message,
+  }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
     if (!adminEmail) return Promise.resolve();
-    const { subject, html } = templates.ticketCreated({ ticketId, name, email, category, subject: ticketSubject, message });
+    const { subject, html } = templates.ticketCreated({
+      ticketId,
+      name,
+      email,
+      category,
+      subject: ticketSubject,
+      message,
+    });
     return sendEmail({ to: adminEmail, subject, html });
   },
 
   /** Admin replied to ticket → user */
   ticketAdminReply: ({ to, name, ticketId, ticketSubject, replyText }) => {
     if (!to) return;
-    const { subject, html } = templates.ticketAdminReply({ name, ticketId, ticketSubject, replyText });
+    const { subject, html } = templates.ticketAdminReply({
+      name,
+      ticketId,
+      ticketSubject,
+      replyText,
+    });
     return sendEmail({ to, subject, html });
   },
 
@@ -240,35 +275,63 @@ const mail = {
   ticketUserReply: ({ ticketId, ticketSubject, userName, replyText }) => {
     const adminEmail = process.env.ADMIN_EMAIL;
     if (!adminEmail) return Promise.resolve();
-    const { subject, html } = templates.ticketUserReply({ ticketId, ticketSubject, userName, replyText });
+    const { subject, html } = templates.ticketUserReply({
+      ticketId,
+      ticketSubject,
+      userName,
+      replyText,
+    });
     return sendEmail({ to: adminEmail, subject, html });
   },
 
   /** Listing submitted for first review — to owner */
   listingSubmitted: ({ to, ownerName, listingName }) => {
     if (!to) return;
-    const { subject, html } = templates.listingSubmitted({ ownerName, listingName });
+    const { subject, html } = templates.listingSubmitted({
+      ownerName,
+      listingName,
+    });
     return sendEmail({ to, subject, html });
   },
 
   /** Owner's edit/changes rejected — to owner */
   listingEditRejected: ({ to, ownerName, listingName, reason }) => {
     if (!to) return;
-    const { subject, html } = templates.listingEditRejected({ ownerName, listingName, reason });
+    const { subject, html } = templates.listingEditRejected({
+      ownerName,
+      listingName,
+      reason,
+    });
     return sendEmail({ to, subject, html });
   },
 
   /** Booking reminder — to user, day before appointment */
-  bookingReminderUser: ({ to, customerName, listingName, date, time, address }) => {
+  bookingReminderUser: ({
+    to,
+    customerName,
+    listingName,
+    date,
+    time,
+    address,
+  }) => {
     if (!to) return;
-    const { subject, html } = templates.bookingReminderUser({ customerName, listingName, date, time, address });
+    const { subject, html } = templates.bookingReminderUser({
+      customerName,
+      listingName,
+      date,
+      time,
+      address,
+    });
     return sendEmail({ to, subject, html });
   },
 
   /** Nightly digest — to owner, tomorrow's confirmed bookings */
   ownerBookingDigest: ({ to, ownerName, bookings }) => {
     if (!to || !bookings?.length) return;
-    const { subject, html } = templates.ownerBookingDigest({ ownerName, bookings });
+    const { subject, html } = templates.ownerBookingDigest({
+      ownerName,
+      bookings,
+    });
     return sendEmail({ to, subject, html });
   },
 

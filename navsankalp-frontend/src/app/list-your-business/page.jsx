@@ -45,7 +45,28 @@ const SS = {
 };
 
 export default function ListYourBusinessPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, saveToken } = useAuth();
+
+  // Auto-login when app passes ?ns_token= (mobile deep-link handoff)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tok = params.get('ns_token');
+    if (tok) {
+      // Always apply mobile token — overwrites any existing browser session
+      import('@/lib/api').then(({ default: apiMod }) => {
+        apiMod.defaults.headers.common['Authorization'] = `Bearer ${tok}`;
+        apiMod.get('/auth/me').then(data => {
+          saveToken(tok, data.user);
+          params.delete('ns_token');
+          const clean = params.toString() ? `?${params}` : window.location.pathname;
+          window.history.replaceState({}, '', clean);
+        }).catch(() => {
+          delete apiMod.defaults.headers.common['Authorization'];
+        });
+      });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Gate: show login modal if not logged in
   const [showLogin, setShowLogin] = useState(false);

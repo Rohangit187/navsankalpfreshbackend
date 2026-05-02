@@ -3,6 +3,17 @@ const Listing = require('../models/Listing')
 const User    = require('../models/User')
 const { notify } = require('../config/notify')
 const { mail }   = require('../config/email')
+const axios  = require('axios')
+
+const sendExpoPush = async (pushToken, title, body, data = {}) => {
+  if (!pushToken || !pushToken.startsWith('ExponentPushToken')) return
+  try {
+    await axios.post('https://exp.host/--/api/v2/push/send', {
+      to: pushToken, title, body, data,
+      sound: 'default', priority: 'high',
+    }, { headers: { 'Content-Type': 'application/json' } })
+  } catch {}
+}
 
 // ── USER ──────────────────────────────────────────────────────
 
@@ -16,7 +27,7 @@ const createBooking = async (req, res) => {
     if (!listing)               return res.status(404).json({ error: 'Listing not found' })
     if (!listing.bookingEnabled) return res.status(400).json({ error: 'This business does not accept online bookings' })
 
-    const { date, time, notes, contactName, contactPhone } = req.body
+    const { date, time, notes, service, contactName, contactPhone } = req.body
     if (!date || !time || !contactName || !contactPhone) {
       return res.status(422).json({ error: 'date, time, contactName, contactPhone are required' })
     }
@@ -54,7 +65,7 @@ const createBooking = async (req, res) => {
     const booking = await Booking.create({
       listing:      req.params.id,
       user:         req.user._id,
-      date, time, notes,
+      date, time, service, notes,
       contactName, contactPhone,
     })
 
@@ -217,8 +228,8 @@ const updateBookingStatus = async (req, res) => {
       await Listing.findByIdAndUpdate(booking.listing._id, { $inc: { confirmedBookingCount: 1 } })
     }
 
-    // Email customer about confirmation or rejection
-    const customer = await User.findById(booking.user._id || booking.user).select('name email').lean()
+    // Email + push customer about confirmation or rejection
+    const customer = await User.findById(booking.user._id || booking.user).select('name email pushToken').lean()
     const address  = [booking.listing.address?.line1, booking.listing.address?.city].filter(Boolean).join(', ')
     if (customer?.email) {
       if (status === 'confirmed') {
@@ -232,6 +243,15 @@ const updateBookingStatus = async (req, res) => {
           date: booking.date, time: booking.time, reason,
         }).catch(() => {})
       }
+    }
+    if (customer?.pushToken) {
+      const pushTitle = status === 'confirmed'
+        ? `Booking Confirmed ✓`
+        : `Booking Update`
+      const pushBody = status === 'confirmed'
+        ? `Your appointment at ${booking.listing.name} on ${booking.date} at ${booking.time} is confirmed.`
+        : `Your booking at ${booking.listing.name} was not accepted${reason ? ': ' + reason : '.'}`
+      sendExpoPush(customer.pushToken, pushTitle, pushBody, { screen: 'MyBookings' }).catch(() => {})
     }
 
     res.json({ booking })

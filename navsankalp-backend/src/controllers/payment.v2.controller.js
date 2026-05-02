@@ -513,12 +513,6 @@ async function _convertToListing(pending, payment) {
         adminUrl: `${FRONTEND_URL}/admin`,
       })
       .catch(() => {});
-    console.log(
-      "Listing created from payment:",
-      listing._id,
-      "— business:",
-      listing.name,
-    );
     return listing;
   } catch (err) {
     console.error("_convertToListing error:", err.message, err.stack);

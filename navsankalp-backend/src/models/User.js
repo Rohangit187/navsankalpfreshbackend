@@ -25,6 +25,9 @@ const userSchema = new mongoose.Schema(
     resetToken:        { type: String },
     resetTokenExpires: { type: Date },
 
+    // ── Push notifications ─────────────────────────────────
+    pushToken:  { type: String },
+
     // ── Soft delete ────────────────────────────────────────
     isDeleted:  { type: Boolean, default: false },
     deletedAt:  { type: Date },

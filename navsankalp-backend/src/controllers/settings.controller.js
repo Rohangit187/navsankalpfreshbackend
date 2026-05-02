@@ -44,7 +44,7 @@ const _bgFor = (slug) => {
 const getPublicCategories = async (req, res) => {
   try {
     const setting = await Settings.findOne({ key: 'home_categories' })
-    const cats = setting ? setting.value : buildDefault()
+    const cats = setting ? setting.value : []
     const visible = cats
       .filter(c => c.visible)
       .sort((a, b) => a.order - b.order)
@@ -62,7 +62,7 @@ const getPublicCategories = async (req, res) => {
 const getAdminCategories = async (req, res) => {
   try {
     const setting = await Settings.findOne({ key: 'home_categories' })
-    const cats = setting ? setting.value : buildDefault()
+    const cats = setting ? setting.value : []
     res.json({ categories: cats })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -79,8 +79,8 @@ const updateCategories = async (req, res) => {
       return res.json({ success: true, categories: buildDefault() })
     }
     const { categories } = req.body
-    if (!Array.isArray(categories) || categories.length === 0) {
-      return res.status(400).json({ error: 'categories must be a non-empty array' })
+    if (!Array.isArray(categories)) {
+      return res.status(400).json({ error: 'categories must be an array' })
     }
     await Settings.findOneAndUpdate(
       { key: 'home_categories' },

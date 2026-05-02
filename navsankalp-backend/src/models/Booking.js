@@ -8,6 +8,7 @@ const bookingSchema = new mongoose.Schema(
     // ── Booking details ────────────────────────────────────
     date:    { type: String, required: true }, // "2025-04-15"
     time:    { type: String, required: true }, // "10:30 AM"
+    service: { type: String, maxlength: 200 }, // requested service
     notes:   { type: String, maxlength: 500 }, // user's request notes
 
     // ── Contact info (in case user not logged in) ──────────

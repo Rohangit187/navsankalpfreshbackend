@@ -215,6 +215,7 @@ export function AuthProvider({ children }) {
         user,
         loading,
         token,
+        saveToken,
         sendOTP,
         verifyOTP,
         completeProfile,

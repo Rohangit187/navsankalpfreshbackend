@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "Navsankalp",
+    "slug": "navsankalp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "navsankalp",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1B3A6B"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.navsankalp.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Used to show businesses near you.",
+        "NSCameraUsageDescription": "Upload photos for your listing.",
+        "NSPhotoLibraryUsageDescription": "Upload photos for your listing."
+      }
+    },
+    "android": {
+      "package": "com.navsankalp.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#1B3A6B"
+      },
+      "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "navsankalp.com"
+            },
+            {
+              "scheme": "navsankalp"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-location",
+      "expo-image-picker",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#FF6B35",
+          "defaultChannel": "bookings"
+        }
+      ],
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "20b6d904-409a-4c81-b6ab-157e732d7239"
+      }
+    },
+    "owner": "shivamrathors-organization"
+  }
+}

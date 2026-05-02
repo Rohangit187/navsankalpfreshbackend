@@ -38,11 +38,7 @@ function MobileNavInner() {
   const isOwner = user?.role === 'owner' || user?.role === 'admin'
 
   const bookingsHref = user ? '/my-bookings' : '/login?redirect=/my-bookings'
-  const accountHref  = !user
-    ? '/login'
-    : isOwner
-      ? '/owner/dashboard'
-      : '/profile'
+  const accountHref  = !user ? '/login' : isOwner ? '/owner/dashboard' : '/profile'
   const accountLabel = !user ? 'Login' : isOwner ? 'Dashboard' : 'Account'
   const accountActive = path === '/owner/dashboard' || path === '/login' || path === '/profile'
 

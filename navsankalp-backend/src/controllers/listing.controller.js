@@ -32,10 +32,10 @@ const invalidateSearchCache = async () => {
 // GET /api/listings/search
 const searchListings = async (req, res) => {
   try {
-    const { q, city, lat, lng, category, subcategory, page = 1, limit = 20, sort = 'rating', verified, minRating, openNow, bookingEnabled, homeVisit } = req.query
+    const { q, city, lat, lng, radius, category, subcategory, page = 1, limit = 20, sort = 'rating', verified, minRating, openNow, bookingEnabled, homeVisit } = req.query
     const skip = (Number(page) - 1) * Number(limit)
 
-    const cacheKey = `search:v5:${q}:${city}:${lat}:${lng}:${category}:${subcategory}:${sort}:${page}:${verified}:${minRating}:${openNow}:${bookingEnabled}:${homeVisit}`
+    const cacheKey = `search:v5:${q}:${city}:${lat}:${lng}:${radius}:${category}:${subcategory}:${sort}:${page}:${verified}:${minRating}:${openNow}:${bookingEnabled}:${homeVisit}`
     try {
       const cached = await redisClient.get(cacheKey)
       if (cached) return res.json(JSON.parse(cached))
@@ -76,9 +76,8 @@ const searchListings = async (req, res) => {
 
     if (lat && lng) {
       // Geo search — use $facet so total reflects actual geo radius, not all docs
-      // When explicitly sorting by distance: no radius cap — return all, near→far
-      // When using geo for proximity boosting: cap at 15km
-      const maxDist = sort === 'distance' ? undefined : 15000
+      // radius param (metres) takes priority; else distance sort = no cap, others = 15km
+      const maxDist = radius ? Number(radius) : (sort === 'distance' ? undefined : 15000)
 
       const geoStage = {
         $geoNear: {

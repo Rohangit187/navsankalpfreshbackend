@@ -75,7 +75,7 @@ const sendOTP = async (req, res) => {
     const expires  = Date.now() + 10 * 60 * 1000; // 10 minutes
 
     // Look up existing user for personalised greeting
-    const existing = await User.findOne({ email: normalised, isDeleted: false });
+    const existing = await User.findOne({ email: normalised, isDeleted: { $ne: true } });
     const name     = existing?.name || "";
 
     otpStore.set(normalised, { otp, expires, attempts: 0, sentAt: Date.now() });
@@ -122,7 +122,7 @@ const verifyOTP = async (req, res) => {
     }
 
     // OTP valid — for existing users, clear immediately; for new users, keep a verified flag
-    let user  = await User.findOne({ email: normalised, isDeleted: false });
+    let user  = await User.findOne({ email: normalised, isDeleted: { $ne: true } });
     let isNew = false;
 
     if (!user) {
@@ -184,7 +184,7 @@ const completeProfile = async (req, res) => {
     const normalised = email.toLowerCase().trim();
 
     // Verify OTP session — must have gone through verifyOTP first
-    let user = await User.findOne({ email: normalised, isDeleted: false });
+    let user = await User.findOne({ email: normalised, isDeleted: { $ne: true } });
     if (!user) {
       const session = otpStore.get(normalised);
       if (!session?.verified || Date.now() > session.expires) {
@@ -263,14 +263,36 @@ const getMe = async (req, res) => {
 // ── PUT /api/auth/me ──────────────────────────────────────
 const updateMe = async (req, res) => {
   try {
-    const { name, phone } = req.body;
-    // Email changes require OTP verification — use /auth/add-email instead
+    const { name, phone, pushToken } = req.body;
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { ...(name && { name: name.trim() }), ...(phone && { phone: cleanPhone(phone) }) },
+      {
+        ...(name      && { name: name.trim() }),
+        ...(phone     && { phone: cleanPhone(phone) }),
+        ...(pushToken !== undefined && { pushToken }),
+      },
       { new: true, runValidators: true },
     );
     res.json({ user });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// ── DELETE /api/auth/me ───────────────────────────────────
+const deleteMe = async (req, res) => {
+  try {
+    await User.findByIdAndUpdate(req.user._id, {
+      isDeleted:  true,
+      deletedAt:  new Date(),
+      deletedBy:  req.user._id,
+      name:       'Deleted User',
+      email:      null,
+      phone:      null,
+      pushToken:  null,
+      avatar:     null,
+    });
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -299,7 +321,7 @@ const addEmail = async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ error: "Email is required" });
 
-    const existing = await User.findOne({ email: email.toLowerCase(), isDeleted: false });
+    const existing = await User.findOne({ email: email.toLowerCase(), isDeleted: { $ne: true } });
     if (existing && String(existing._id) !== String(req.user._id))
       return res.status(400).json({ error: "This email is already linked to another account" });
 
@@ -325,7 +347,7 @@ const addPhoneSend = async (req, res) => {
     if (cleaned.length !== 10)
       return res.status(400).json({ error: "Enter valid 10-digit mobile number" });
 
-    const existing = await User.findOne({ phone: cleaned, isDeleted: false });
+    const existing = await User.findOne({ phone: cleaned, isDeleted: { $ne: true } });
     if (existing && String(existing._id) !== String(req.user._id))
       return res.status(400).json({ error: "This number is already linked to another account" });
 
@@ -404,7 +426,7 @@ const registerEmail = async (req, res) => {
     if (password.length < 6)
       return res.status(400).json({ error: "Password must be at least 6 characters" });
 
-    const existing = await User.findOne({ email: email.toLowerCase(), isDeleted: false });
+    const existing = await User.findOne({ email: email.toLowerCase(), isDeleted: { $ne: true } });
     if (existing)
       return res.status(400).json({ error: "Email already registered — please sign in" });
 
@@ -436,7 +458,7 @@ const loginEmail = async (req, res) => {
     if (!email || !password)
       return res.status(400).json({ error: "Email and password are required" });
 
-    const user = await User.findOne({ email: email.toLowerCase(), isDeleted: false });
+    const user = await User.findOne({ email: email.toLowerCase(), isDeleted: { $ne: true } });
     if (!user || !user.passwordHash)
       return res.status(401).json({ error: "No account with this email — please sign up" });
     if (!user.isActive)
@@ -463,7 +485,7 @@ const forgotPassword = async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ error: "Email is required" });
 
-    const user = await User.findOne({ email: email.toLowerCase(), isDeleted: false });
+    const user = await User.findOne({ email: email.toLowerCase(), isDeleted: { $ne: true } });
     if (!user)
       return res.json({ success: true, message: "If that email exists, a reset link has been sent." });
 
@@ -497,7 +519,7 @@ const resetPasswordToken = async (req, res) => {
     const user = await User.findOne({
       resetToken:        token,
       resetTokenExpires: { $gt: Date.now() },
-      isDeleted:         false,
+      isDeleted:         { $ne: true },
     });
     if (!user)
       return res.status(400).json({ error: "Reset link is invalid or has expired" });
@@ -529,5 +551,6 @@ module.exports = {
   resetPasswordToken,
   getMe,
   updateMe,
+  deleteMe,
   registerAsOwner,
 };

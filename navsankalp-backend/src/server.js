@@ -23,13 +23,21 @@ const app = express();
 
 // ── Security ──────────────────────────────────────────────
 app.use(helmet());
+const allowedOrigins = [
+  process.env.FRONTEND_URL || "http://localhost:3000",
+  "http://localhost:3000",
+  "http://localhost:19006", // Expo web
+];
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    origin: (origin, cb) => {
+      // Allow mobile apps (no origin header) and listed origins
+      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+      cb(null, false);
+    },
     credentials: true,
   }),
 );
-
 
 // ── Body parsing ──────────────────────────────────────────
 app.use(express.json({ limit: "10mb" }));
@@ -49,7 +57,6 @@ app.get("/health", (req, res) => {
     time: new Date().toISOString(),
   });
 });
-
 
 // ── Routes ────────────────────────────────────────────────
 app.use("/api/auth", authRoutes);

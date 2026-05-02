@@ -426,10 +426,10 @@ const paymentCallback = async (req, res) => {
         .createHash("sha256")
         .update(response + SALT_KEY)
         .digest("hex");
-      // Note: PhonePe callback checksum = sha256(response + saltKey)###saltIndex
-      // Non-blocking: log mismatch but still process (PhonePe docs say always respond 200)
+      // PhonePe callback checksum = sha256(response + saltKey)###saltIndex
+      // Reject tampered callbacks — return 200 so PhonePe doesn't retry
       if (receivedHash && receivedHash !== expected) {
-        console.warn("PhonePe callback checksum mismatch — processing anyway");
+        return res.status(200).send("ok");
       }
     }
 
@@ -455,8 +455,6 @@ const paymentCallback = async (req, res) => {
     );
 
     if (!payment) {
-      // Either not found or already processed — safe to ignore
-      console.log("Callback: payment not found or already processed for txn:", merchantId);
       return res.status(200).send("ok");
     }
 
@@ -723,12 +721,6 @@ async function _convertToListing(pending, payment) {
       })
       .catch(() => {});
 
-    console.log(
-      "Listing created from payment:",
-      listing._id,
-      "— business:",
-      listing.name,
-    );
     return listing;
   } catch (err) {
     console.error("_convertToListing error:", err.message, err.stack);

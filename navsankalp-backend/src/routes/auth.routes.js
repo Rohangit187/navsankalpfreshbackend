@@ -13,6 +13,7 @@ const {
   resetPasswordToken,
   getMe,
   updateMe,
+  deleteMe,
   registerAsOwner,
 } = require("../controllers/auth.controller");
 const verifyToken = require("../middleware/verifyToken");
@@ -31,8 +32,9 @@ router.post("/forgot-password",  forgotPassword);
 router.post("/reset-password",   resetPasswordToken);
 
 // ── Authenticated ─────────────────────────────────────────
-router.get("/me", verifyTokenOrCreate, getMe);
-router.put("/me", verifyToken, updateMe);
+router.get("/me",    verifyTokenOrCreate, getMe);
+router.put("/me",    verifyToken, updateMe);
+router.delete("/me", verifyToken, deleteMe);
 router.post("/register-owner", verifyToken, registerAsOwner);
 
 // ── Profile completion (add missing contact) ──────────────
