@@ -56,8 +56,8 @@ const FEATURED_PLACEHOLDERS = [
 
 const OFFER_PLACEHOLDERS = [
   { name: 'City Restaurant', subcategory: 'Multi Cuisine', grad: ['#ff6b35','#f7931e'], emoji: '🍽', offerText: '20% off today',      rating: 4.5 },
-  { name: 'Glow Salon',      subcategory: 'Beauty & Grooming', grad: ['#C026D3','#a855f7'], emoji: '💅', offerText: 'Buy 1 Get 1 Free', rating: 4.2 },
-  { name: "Gold's Gym",      subcategory: 'Wellness & Fitness', grad: ['#0F6E56','#10b981'], emoji: '💪', offerText: 'Free trial week',  rating: 4.7 },
+  { name: 'Glow Salon',      subcategory: 'Beauty & Grooming', grad: ['#C026D3','#a855f7'], emoji: '💅', offerText: 'Buy 1 Get 1',      rating: 4.2 },
+  { name: "Gold's Gym",      subcategory: 'Wellness & Fitness', grad: ['#0F6E56','#10b981'], emoji: '💪', offerText: 'Trial class offer', rating: 4.7 },
   { name: 'QuickFix Home',   subcategory: 'Home Services',  grad: ['#1B3A6B','#2a5298'], emoji: '🔧', offerText: 'Flat ₹100 off',     rating: 4.3 },
   { name: 'Hotel Grand',     subcategory: 'Hotels & Stays', grad: ['#7C3AED','#6d28d9'], emoji: '🏨', offerText: '15% weekend deal',  rating: 4.6 },
 ];
@@ -348,15 +348,11 @@ export default function HomeScreen({ navigation }) {
                   <View style={styles.actionDivider} />
                 </>
               )}
-              {b.bookingEnabled && (
-                <>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => goListing(b._id)}>
-                    <Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} />
-                    <Text style={[styles.actionBtnText, { color: COLORS.orange }]}>Book</Text>
-                  </TouchableOpacity>
-                  <View style={styles.actionDivider} />
-                </>
-              )}
+              <TouchableOpacity style={styles.actionBtn} onPress={() => goListing(b._id)}>
+                <Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} />
+                <Text style={[styles.actionBtnText, { color: COLORS.orange }]}>Book</Text>
+              </TouchableOpacity>
+              <View style={styles.actionDivider} />
               <TouchableOpacity style={styles.actionBtn} onPress={() => shareBusiness(b)}>
                 <Ionicons name="share-social-outline" size={12} color={COLORS.muted} />
                 <Text style={[styles.actionBtnText, { color: COLORS.muted }]}>Share</Text>
@@ -409,15 +405,11 @@ export default function HomeScreen({ navigation }) {
                   <View style={styles.actionDivider} />
                 </>
               )}
-              {b.bookingEnabled && (
-                <>
-                  <TouchableOpacity style={styles.actionBtn} onPress={() => goListing(b._id)}>
-                    <Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} />
-                    <Text style={[styles.actionBtnText, { color: COLORS.orange }]}>Book</Text>
-                  </TouchableOpacity>
-                  <View style={styles.actionDivider} />
-                </>
-              )}
+              <TouchableOpacity style={styles.actionBtn} onPress={() => goListing(b._id)}>
+                <Ionicons name="calendar-clear-outline" size={12} color={COLORS.orange} />
+                <Text style={[styles.actionBtnText, { color: COLORS.orange }]}>Book</Text>
+              </TouchableOpacity>
+              <View style={styles.actionDivider} />
               <TouchableOpacity style={styles.actionBtn} onPress={() => shareBusiness(b)}>
                 <Ionicons name="share-social-outline" size={12} color={COLORS.muted} />
                 <Text style={[styles.actionBtnText, { color: COLORS.muted }]}>Share</Text>
@@ -466,6 +458,8 @@ export default function HomeScreen({ navigation }) {
       <FlatList
         data={[]}
         keyExtractor={() => 'x'}
+        automaticallyAdjustKeyboardInsets={true}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.white} />}
         ListHeaderComponent={
           <>
@@ -522,7 +516,7 @@ export default function HomeScreen({ navigation }) {
                       <>
                         <Text style={styles.sugLabel}>Categories</Text>
                         {suggest.categories.map(c => (
-                          <TouchableOpacity key={c.slug} style={styles.sugItem} onPress={() => { setShowSuggest(false); navigation.navigate('Search', { category: c.slug, label: c.label }); }}>
+                          <TouchableOpacity key={c.slug} style={styles.sugItem} onPress={() => { setShowSuggest(false); navigation.navigate('Search', { category: c.slug, label: c.label, subcategory: c.matchedSubcategory || '' }); }}>
                             <Text style={styles.sugIcon}>{c.emoji}</Text>
                             <Text style={styles.sugText}>{c.label}</Text>
                           </TouchableOpacity>

@@ -37,7 +37,7 @@ const RATING_OPTIONS = [
 ];
 
 export default function SearchScreen({ route, navigation }) {
-  const { q = '', category = '', label = '', city: initCity = 'Jaipur' } = route.params || {};
+  const { q = '', category = '', label = '', subcategory: initSub = '', city: initCity = 'Jaipur' } = route.params || {};
 
   const [search, setSearch]         = useState(q);
   const [listings, setListings]     = useState([]);
@@ -54,7 +54,7 @@ export default function SearchScreen({ route, navigation }) {
   // Categories
   const [cats, setCats]   = useState([]);
   const [selCat, setSelCat] = useState(category);
-  const [selSub, setSelSub] = useState('');
+  const [selSub, setSelSub] = useState(initSub);
 
   // City filter
   const [cityFilter, setCityFilter]     = useState(initCity);
@@ -625,6 +625,11 @@ export default function SearchScreen({ route, navigation }) {
         keyExtractor={i => i._id}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={true}
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={10}
+        windowSize={10}
+        initialNumToRender={8}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.orange} colors={[COLORS.orange]} />}
         onScroll={() => { if (activeModal) setActiveModal(null); }}
         ListHeaderComponent={

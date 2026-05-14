@@ -29,13 +29,14 @@ router.get('/offers', async (req, res) => {
       'offer.text': { $exists: true, $ne: '' },
       'offer.hidden': { $ne: true },
       isActive: true,
+      isApproved: true,
       isDeleted: false,
       $or: [{ 'offer.expiresAt': { $exists: false } }, { 'offer.expiresAt': null }, { 'offer.expiresAt': { $gte: new Date() } }],
     }
 
     const [docs, total] = await Promise.all([
       Listing.find(query)
-        .select('name category subcategory address rating reviewCount photos offer phone whatsapp isApproved location')
+        .select('name category subcategory address rating reviewCount photos offer phone whatsapp isApproved bookingEnabled location')
         .sort({ 'offer.priority': -1, rating: -1, reviewCount: -1 })
         .skip(skip)
         .limit(Number(limit)),

@@ -2,11 +2,12 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
   ScrollView, Switch, Alert, ActivityIndicator, Modal,
-  FlatList, Image, Platform, KeyboardAvoidingView, Linking,
+  FlatList, Image, Linking,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { compressAll } from '../lib/compressImage';
 import { COLORS, RADIUS, SHADOW, SHADOW_MD } from '../theme';
 import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -21,10 +22,12 @@ const HOUR_PRESETS = [
   { label: '10am – 8pm', open: '10:00', close: '20:00' },
   { label: '8am – 10pm', open: '08:00', close: '22:00' },
   { label: '24 Hours',   open: '00:00', close: '23:59' },
+  { label: '10am–1pm & 5–8pm', open: '10:00', close: '13:00', open2: '17:00', close2: '20:00' },
+  { label: '9am–2pm & 4–8pm',  open: '09:00', close: '14:00', open2: '16:00', close2: '20:00' },
 ];
 
 const DEFAULT_HOURS = Object.fromEntries(
-  DAYS.map(d => [d, { open: '09:00', close: '21:00', closed: false }])
+  DAYS.map(d => [d, { open: '09:00', close: '21:00', open2: '', close2: '', closed: false }])
 );
 
 /* ── Small helpers ────────────────────────────────────────── */
@@ -70,7 +73,11 @@ export default function ListingFormScreen({ route, navigation }) {
   /* category */
   const [categories,    setCategories]   = useState([]);
   const [category,      setCategory]     = useState(existing?.category    || '');
-  const [subcategory,   setSubcategory]  = useState(existing?.subcategory || '');
+  const [subcategories, setSubcategories] = useState(
+    existing?.subcategories?.length ? existing.subcategories
+    : existing?.subcategory ? [existing.subcategory]
+    : []
+  );
   const [showCatPicker, setShowCatPicker] = useState(false);
   const [showSubPicker, setShowSubPicker] = useState(false);
 
@@ -114,7 +121,9 @@ export default function ListingFormScreen({ route, navigation }) {
   /* ── Data loading ─────────────────────────────────────── */
 
   useEffect(() => {
-    api.get('/listings/categories').then(d => setCategories(d.categories || d || [])).catch(() => {});
+    api.get('/categories/settings').then(d => setCategories(
+      (d.categories || []).map(c => ({ ...c, subcategories: [...(c.subcategories || []), 'Other'] }))
+    )).catch(() => {});
     if (isSearcher && !isEdit) {
       api.get('/plans').then(d => setPlans(d.plans || d || [])).catch(() => {});
     }
@@ -138,7 +147,8 @@ export default function ListingFormScreen({ route, navigation }) {
       selectionLimit: 10 - photos.length,
     });
     if (!result.canceled) {
-      setPhotos(prev => [...prev, ...result.assets.map(a => a.uri)].slice(0, 10));
+      const compressed = await compressAll(result.assets.map(a => a.uri));
+      setPhotos(prev => [...prev, ...compressed].slice(0, 10));
     }
   };
 
@@ -147,7 +157,7 @@ export default function ListingFormScreen({ route, navigation }) {
   const applyPreset = (preset) => {
     setHours(prev => {
       const next = { ...prev };
-      DAYS.forEach(d => { next[d] = { ...next[d], open: preset.open, close: preset.close, closed: false }; });
+      DAYS.forEach(d => { next[d] = { ...next[d], open: preset.open, close: preset.close, open2: preset.open2 || '', close2: preset.close2 || '', closed: false }; });
       return next;
     });
   };
@@ -164,8 +174,8 @@ export default function ListingFormScreen({ route, navigation }) {
 
   const validate = () => {
     if (!name.trim())    { Alert.alert('Required', 'Enter the business name.');        return false; }
-    if (!category)       { Alert.alert('Required', 'Select a category.');              return false; }
-    if (!subcategory)    { Alert.alert('Required', 'Select a subcategory.');           return false; }
+    if (!category)            { Alert.alert('Required', 'Select a category.');              return false; }
+    if (!subcategories.length){ Alert.alert('Required', 'Select at least one subcategory.'); return false; }
     const cleanPhone = phone.replace(/\D/g, '');
     if (cleanPhone.length !== 10) { Alert.alert('Required', 'Enter a valid 10-digit phone number.'); return false; }
     if (!line1.trim())   { Alert.alert('Required', 'Enter the street address.');       return false; }
@@ -185,8 +195,8 @@ export default function ListingFormScreen({ route, navigation }) {
 
       body.append('name',          name.trim());
       body.append('category',      category);
-      body.append('subcategory',   subcategory);
-      body.append('subcategories', JSON.stringify([subcategory]));
+      body.append('subcategory',   subcategories[0] || '');
+      body.append('subcategories', JSON.stringify(subcategories));
       body.append('description',   description.trim());
       body.append('phone',         phone.replace(/\D/g, ''));
       if (altPhone)      body.append('altPhone',      altPhone.replace(/\D/g,''));
@@ -250,16 +260,15 @@ export default function ListingFormScreen({ route, navigation }) {
       Alert.alert('Error', e.message || 'Something went wrong. Please try again.');
     }
     setLoading(false);
-  }, [name, category, subcategory, description, phone, altPhone, whatsapp, email, website, googleMapLink,
+  }, [name, category, subcategories, description, phone, altPhone, whatsapp, email, website, googleMapLink,
       line1, line2, city, state, pincode, hours, bookingEnabled, homeVisit, tagsText, photos, selectedPlan]);
 
   /* ── Render ───────────────────────────────────────────── */
 
   return (
     <>
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <SafeAreaView style={s.safe} edges={['bottom']}>
-    <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets={true}>
 
       {/* ── Plan selection (searchers only) ───────────── */}
       {isSearcher && !isEdit && plans.length > 0 && (
@@ -311,22 +320,37 @@ export default function ListingFormScreen({ route, navigation }) {
       <Field label="Category" required>
         <TouchableOpacity style={s.picker} onPress={() => setShowCatPicker(true)}>
           <Text style={[s.pickerText, !category && { color: COLORS.muted }]}>
-            {selectedCat ? `${selectedCat.emoji}  ${selectedCat.label}` : 'Select a category'}
+            {selectedCat ? selectedCat.label : 'Select a category'}
           </Text>
           <Ionicons name="chevron-down" size={16} color={COLORS.muted} />
         </TouchableOpacity>
       </Field>
 
       <Field label="Subcategory" required>
-        <TouchableOpacity
-          style={[s.picker, !category && s.pickerDisabled]}
-          onPress={() => category && setShowSubPicker(true)}
-        >
-          <Text style={[s.pickerText, !subcategory && { color: COLORS.muted }]}>
-            {subcategory || (category ? 'Select subcategory' : 'Select a category first')}
-          </Text>
-          <Ionicons name="chevron-down" size={16} color={COLORS.muted} />
-        </TouchableOpacity>
+        {subcategories.length > 0 && (
+          <View style={s.subChipRow}>
+            {subcategories.map(sub => (
+              <TouchableOpacity key={sub} style={s.subChip} activeOpacity={0.8}
+                onPress={() => setSubcategories(prev => prev.filter(x => x !== sub))}>
+                <Text style={s.subChipText}>{sub}</Text>
+                <Ionicons name="close" size={12} color="#fff" />
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        {subcategories.length < 5 && (
+          <TouchableOpacity
+            style={[s.picker, !category && s.pickerDisabled]}
+            onPress={() => category && setShowSubPicker(true)}
+          >
+            <Text style={[s.pickerText, { color: COLORS.muted }]}>
+              {subcategories.length === 0
+                ? (category ? 'Select subcategory' : 'Select a category first')
+                : `Add more (${5 - subcategories.length} left)`}
+            </Text>
+            <Ionicons name="chevron-down" size={16} color={COLORS.muted} />
+          </TouchableOpacity>
+        )}
       </Field>
 
       <Field label="About the Business">
@@ -335,9 +359,9 @@ export default function ListingFormScreen({ route, navigation }) {
           multiline numberOfLines={4} textAlignVertical="top" style={[s.input, s.textarea]} />
       </Field>
 
-      <Field label="Tags / Keywords">
+      <Field label="Tags / Services">
         <Inp value={tagsText} onChangeText={setTagsText}
-          placeholder="e.g. AC repair, inverter, washing machine" />
+          placeholder="Write Your Concern" />
       </Field>
 
       {/* ── Contact ────────────────────────────────────── */}
@@ -439,25 +463,54 @@ export default function ListingFormScreen({ route, navigation }) {
       {/* Per-day rows */}
       {DAYS.map(day => (
         <View key={day} style={s.dayRow}>
-          <TouchableOpacity style={s.dayToggle} onPress={() => toggleDayClosed(day)}>
-            <View style={[s.dayDot, hours[day]?.closed && s.dayDotClosed]} />
-            <Text style={[s.dayLabel, hours[day]?.closed && { color: COLORS.muted }]}>{DAY_LABELS[day]}</Text>
-          </TouchableOpacity>
-          {hours[day]?.closed ? (
-            <Text style={s.closedLabel}>Closed</Text>
-          ) : (
-            <View style={s.timeInputRow}>
+          {/* Slot 1 row */}
+          <View style={s.dayRowTop}>
+            <TouchableOpacity style={s.dayToggle} onPress={() => toggleDayClosed(day)}>
+              <View style={[s.dayDot, hours[day]?.closed && s.dayDotClosed]} />
+              <Text style={[s.dayLabel, hours[day]?.closed && { color: COLORS.muted }]}>{DAY_LABELS[day]}</Text>
+            </TouchableOpacity>
+            {hours[day]?.closed ? (
+              <Text style={s.closedLabel}>Closed</Text>
+            ) : (
+              <View style={s.timeInputRow}>
+                <TextInput
+                  style={s.timeInput} value={hours[day]?.open || ''}
+                  onChangeText={v => setDayTime(day, 'open', v)}
+                  placeholder="09:00" maxLength={5}
+                />
+                <Text style={{ color: COLORS.muted, fontWeight: '700' }}>–</Text>
+                <TextInput
+                  style={s.timeInput} value={hours[day]?.close || ''}
+                  onChangeText={v => setDayTime(day, 'close', v)}
+                  placeholder="21:00" maxLength={5}
+                />
+                {!hours[day]?.open2 && (
+                  <TouchableOpacity style={s.slot2Btn}
+                    onPress={() => { setDayTime(day, 'open2', '17:00'); setDayTime(day, 'close2', '20:00'); }}>
+                    <Text style={s.slot2BtnText}>+2</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+          </View>
+          {/* Slot 2 row */}
+          {!hours[day]?.closed && !!hours[day]?.open2 && (
+            <View style={s.slot2Row}>
+              <Text style={s.slot2Plus}>+</Text>
               <TextInput
-                style={s.timeInput} value={hours[day]?.open || ''}
-                onChangeText={v => setDayTime(day, 'open', v)}
-                placeholder="09:00" maxLength={5}
+                style={s.timeInput} value={hours[day]?.open2 || ''}
+                onChangeText={v => setDayTime(day, 'open2', v)}
+                placeholder="17:00" maxLength={5}
               />
               <Text style={{ color: COLORS.muted, fontWeight: '700' }}>–</Text>
               <TextInput
-                style={s.timeInput} value={hours[day]?.close || ''}
-                onChangeText={v => setDayTime(day, 'close', v)}
-                placeholder="21:00" maxLength={5}
+                style={s.timeInput} value={hours[day]?.close2 || ''}
+                onChangeText={v => setDayTime(day, 'close2', v)}
+                placeholder="20:00" maxLength={5}
               />
+              <TouchableOpacity onPress={() => { setDayTime(day, 'open2', ''); setDayTime(day, 'close2', ''); }}>
+                <Ionicons name="close-circle" size={18} color={COLORS.muted} />
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -525,24 +578,23 @@ export default function ListingFormScreen({ route, navigation }) {
 
     </ScrollView>
     </SafeAreaView>
-    </KeyboardAvoidingView>
 
     {/* ── Category picker ────────────────────────────── */}
     <PickerModal
       visible={showCatPicker} title="Select Category"
       onClose={() => setShowCatPicker(false)}
       data={categories} keyExtractor={c => c.slug}
-      renderLabel={c => `${c.emoji}  ${c.label}`}
-      onSelect={c => { if (c.slug !== category) setSubcategory(''); setCategory(c.slug); setShowCatPicker(false); }}
+      renderLabel={c => c.label}
+      onSelect={c => { if (c.slug !== category) setSubcategories([]); setCategory(c.slug); setShowCatPicker(false); }}
     />
 
     {/* ── Subcategory picker ─────────────────────────── */}
     <PickerModal
       visible={showSubPicker} title={`${selectedCat?.label || ''} — Subcategory`}
       onClose={() => setShowSubPicker(false)}
-      data={subcats} keyExtractor={s => s}
+      data={subcats.filter(s => !subcategories.includes(s))} keyExtractor={s => s}
       renderLabel={s => s}
-      onSelect={sub => { setSubcategory(sub); setShowSubPicker(false); }}
+      onSelect={sub => { setSubcategories(prev => [...prev, sub]); setShowSubPicker(false); }}
     />
     </>
   );
@@ -571,6 +623,7 @@ function ToggleRow({ icon, color, label, sub, value, onChange }) {
 }
 
 function PickerModal({ visible, title, onClose, data, keyExtractor, renderLabel, onSelect }) {
+  const { bottom } = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={s.modalOverlay}>
@@ -585,11 +638,12 @@ function PickerModal({ visible, title, onClose, data, keyExtractor, renderLabel,
             data={data}
             keyExtractor={keyExtractor}
             renderItem={({ item }) => (
-              <TouchableOpacity style={s.modalItem} onPress={() => onSelect(item)}>
+              <TouchableOpacity style={s.modalItem} activeOpacity={0.7} onPress={() => onSelect(item)}>
                 <Text style={s.modalItemText}>{renderLabel(item)}</Text>
               </TouchableOpacity>
             )}
             ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: COLORS.border }} />}
+            contentContainerStyle={{ paddingBottom: bottom + 8 }}
           />
         </View>
       </View>
@@ -657,17 +711,25 @@ const s = StyleSheet.create({
   },
   presetText: { fontSize: 12, color: COLORS.navy, fontWeight: '600' },
 
+  /* Subcategory chips */
+  subChipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 },
+  subChip:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: COLORS.orange, borderRadius: RADIUS.full, paddingHorizontal: 12, paddingVertical: 6 },
+  subChipText:{ fontSize: 12, color: '#fff', fontWeight: '700' },
+
   dayRow: {
-    flexDirection: 'row', alignItems: 'center',
     paddingVertical: 10, borderBottomWidth: 1, borderColor: COLORS.border,
-    gap: 12,
   },
+  dayRowTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   dayToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, width: 60 },
   dayDot:     { width: 10, height: 10, borderRadius: 5, backgroundColor: '#16a34a' },
   dayDotClosed: { backgroundColor: COLORS.border },
   dayLabel:   { fontSize: 13, fontWeight: '700', color: COLORS.text },
   closedLabel:{ fontSize: 12, color: COLORS.muted, fontStyle: 'italic', flex: 1 },
   timeInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 },
+  slot2Row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6, paddingLeft: 72 },
+  slot2Plus: { fontSize: 13, fontWeight: '800', color: COLORS.orange },
+  slot2Btn:  { paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.full, backgroundColor: COLORS.orange + '20', borderWidth: 1, borderColor: COLORS.orange },
+  slot2BtnText: { fontSize: 10, fontWeight: '800', color: COLORS.orange },
   timeInput: {
     flex: 1, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border,
     borderRadius: RADIUS.sm, paddingHorizontal: 10, paddingVertical: 7,
@@ -713,6 +775,6 @@ const s = StyleSheet.create({
   modalSheet:   { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '72%' },
   modalHeader:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 18, borderBottomWidth: 1, borderColor: COLORS.border },
   modalTitle:   { fontSize: 15, fontWeight: '800', color: COLORS.navy },
-  modalItem:    { paddingHorizontal: 18, paddingVertical: 14 },
+  modalItem:    { paddingHorizontal: 18, paddingVertical: 14, backgroundColor: COLORS.white },
   modalItemText:{ fontSize: 15, color: COLORS.text, fontWeight: '500' },
 });

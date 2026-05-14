@@ -1,57 +1,69 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import api from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import styles from "./page.module.css";
 
-const MAX_POLLS = 15;
-const POLL_MS   = 3000;
+// Poll fast for first 15 attempts (45s), then slow down to every 10s indefinitely
+const FAST_POLLS  = 15;
+const FAST_MS     = 3000;
+const SLOW_MS     = 10000;
 
 export default function PaymentStatusPage() {
   const params     = useSearchParams();
   const router     = useRouter();
   const txnId      = params.get("txn");
   const { refreshUser } = useAuth();
-  const [status, setStatus] = useState("pending"); // always verify with backend before showing success
-  const [error,  setError]  = useState(null);
+  const [status, setStatus]   = useState("pending");
+  const [slow,   setSlow]     = useState(false);   // true after fast phase ends
+  const [manualChecking, setManualChecking] = useState(false);
   const [countdown, setCountdown] = useState(4);
-  const pollRef = useRef(0);
+  const pollRef    = useRef(0);
+  const timerRef   = useRef(null);
+  const stoppedRef = useRef(false);
+
+  const handlePaid = useCallback(async () => {
+    ["ns_pending_id","ns_pending_step","ns_selected_plan","ns_coupon_result","ns_form","ns_user_id"]
+      .forEach(k => sessionStorage.removeItem(k));
+    try { await refreshUser(); } catch (_) {}
+  }, [refreshUser]);
 
   useEffect(() => {
-    if (!txnId) { setError("No transaction ID found."); return; }
-
-    let timer;
+    if (!txnId) return;
 
     const poll = async () => {
+      if (stoppedRef.current) return;
       try {
         const data = await api.get(`/payments/status/${txnId}`);
         setStatus(data.status);
 
-        if (data.status === "paid") {
-          // Clear ALL listing flow session keys
-          ["ns_pending_id","ns_pending_step","ns_selected_plan","ns_coupon_result","ns_form","ns_user_id"]
-            .forEach(k => sessionStorage.removeItem(k));
-          // Refresh auth so role updates from searcher → owner
-          try { await refreshUser(); } catch (_) {}
-          return;
-        }
-        if (data.status === "failed") return;
+        if (data.status === "paid")    { stoppedRef.current = true; await handlePaid(); return; }
+        if (data.status === "failed")  { stoppedRef.current = true; return; }
 
         pollRef.current += 1;
-        if (pollRef.current < MAX_POLLS) {
-          timer = setTimeout(poll, POLL_MS);
-        } else {
-          setError("Payment is taking longer than expected. If any amount was deducted, please contact support with your Transaction ID.");
-        }
-      } catch (err) {
-        setError(err.message || "Failed to check payment status.");
+        if (pollRef.current >= FAST_POLLS) setSlow(true);
+        const delay = pollRef.current >= FAST_POLLS ? SLOW_MS : FAST_MS;
+        timerRef.current = setTimeout(poll, delay);
+      } catch (_) {
+        // Network error — retry after slow interval, never stop
+        timerRef.current = setTimeout(poll, SLOW_MS);
       }
     };
 
     poll();
-    return () => clearTimeout(timer);
-  }, [txnId]);
+    return () => { stoppedRef.current = true; clearTimeout(timerRef.current); };
+  }, [txnId, handlePaid]);
+
+  const checkNow = async () => {
+    setManualChecking(true);
+    try {
+      const data = await api.get(`/payments/status/${txnId}`);
+      setStatus(data.status);
+      if (data.status === "paid") { stoppedRef.current = true; await handlePaid(); }
+    } catch (_) {}
+    setManualChecking(false);
+  };
 
   // Auto-redirect countdown once paid
   useEffect(() => {
@@ -61,14 +73,13 @@ export default function PaymentStatusPage() {
     return () => clearTimeout(t);
   }, [status, countdown, router]);
 
-  if (error) {
+  if (!txnId) {
     return (
       <div className={styles.page}>
         <div className={styles.card}>
           <div className={styles.icon}>⚠️</div>
-          <h1 className={styles.title}>Something went wrong</h1>
-          <p className={styles.sub}>{error}</p>
-          <p className={styles.txn}>Transaction ID: <code>{txnId}</code></p>
+          <h1 className={styles.title}>No Transaction Found</h1>
+          <p className={styles.sub}>Transaction ID is missing. Please contact support if any amount was deducted.</p>
           <button className={styles.btnPrimary} onClick={() => router.push("/")}>Go Home</button>
         </div>
       </div>
@@ -81,9 +92,30 @@ export default function PaymentStatusPage() {
         <div className={styles.card}>
           <div className={styles.spinner} />
           <h1 className={styles.title}>Verifying Payment…</h1>
-          <p className={styles.sub}>Please wait while we confirm your payment with Razorpay.</p>
-          <p className={styles.txn}>Transaction ID: <code>{txnId}</code></p>
-          <p className={styles.hint}>Do not refresh or close this page.</p>
+          {slow ? (
+            <>
+              <p className={styles.sub}>
+                This is taking longer than usual. Your payment is safe — we keep checking automatically.
+                If money was deducted, it will be confirmed shortly.
+              </p>
+              <p className={styles.txn}>Transaction ID: <code>{txnId}</code></p>
+              <button
+                className={styles.btnPrimary}
+                onClick={checkNow}
+                disabled={manualChecking}
+                style={{ marginTop: 12 }}
+              >
+                {manualChecking ? "Checking…" : "Check Now"}
+              </button>
+              <p className={styles.hint}>Still checking every 10s. Do not close this page.</p>
+            </>
+          ) : (
+            <>
+              <p className={styles.sub}>Please wait while we confirm your payment with Razorpay.</p>
+              <p className={styles.txn}>Transaction ID: <code>{txnId}</code></p>
+              <p className={styles.hint}>Do not refresh or close this page.</p>
+            </>
+          )}
         </div>
       </div>
     );

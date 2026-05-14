@@ -629,9 +629,11 @@ export default function OwnerDashboard() {
                     <button className={styles.closureBtn} data-tooltip="Mark dates when your shop will be closed (holidays, breaks etc.)" onClick={() => openClosureModal(l)}>
                       🔒 Shop Closed Days
                     </button>
-                    <button className={styles.offerBtn} data-tooltip="Add a discount or special deal to attract more customers" onClick={() => openOfferModal(l)}>
-                      🏷 {l.offer?.text ? 'Edit Offer' : 'Add Offer'}
-                    </button>
+                    {l.isApproved && (
+                      <button className={styles.offerBtn} data-tooltip="Add a discount or special deal to attract more customers" onClick={() => openOfferModal(l)}>
+                        🏷 {l.offer?.text ? 'Edit Offer' : 'Add Offer'}
+                      </button>
+                    )}
                     <button className={styles.photoBtn} data-tooltip="Add, remove or manage your listing photos" onClick={() => openPhotoModal(l)}>
                       📷 Photos {l.photos?.length ? `(${l.photos.length})` : ""}
                     </button>

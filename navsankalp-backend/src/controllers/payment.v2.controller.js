@@ -34,6 +34,8 @@ if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
 const razorpay = new Razorpay({
   key_id:     process.env.RAZORPAY_KEY_ID     || "",
   key_secret: process.env.RAZORPAY_KEY_SECRET || "",
+  headers:    { "Content-Type": "application/json" },
+  timeout:    10000,
 });
 
 // ── Helper ─────────────────────────────────────────────────
@@ -516,9 +518,98 @@ async function _convertToListing(pending, payment) {
     return listing;
   } catch (err) {
     console.error("_convertToListing error:", err.message, err.stack);
+    // Alert admin — payment taken but listing not created, needs manual fix
+    if (process.env.ADMIN_EMAIL) {
+      const { sendEmail } = require('../config/email');
+      sendEmail({
+        to:      process.env.ADMIN_EMAIL,
+        subject: '🚨 URGENT: Payment received but listing creation failed',
+        html:    `<p><strong>Payment ID:</strong> ${payment._id}</p>
+                  <p><strong>Order ID:</strong> ${payment.merchantTransactionId}</p>
+                  <p><strong>Amount:</strong> ₹${payment.amount}</p>
+                  <p><strong>Pending ID:</strong> ${pending._id}</p>
+                  <p><strong>Error:</strong> ${err.message}</p>
+                  <p>Please create the listing manually from the admin panel.</p>
+                  <p><a href="${FRONTEND_URL}/admin">Open Admin Panel</a></p>`,
+      }).catch(() => {});
+    }
     return null;
   }
 }
+
+// ── POST /api/payments/webhook — Razorpay server-to-server webhook ──────────
+// Razorpay calls this directly — no client involvement needed.
+// This is the safety net: fires even if the user closes their browser after paying.
+// Register URL https://navsankalp.com/api/payments/webhook in Razorpay Dashboard →
+//   Settings → Webhooks. Set a Webhook Secret and store it as RAZORPAY_WEBHOOK_SECRET.
+// Events to subscribe: payment.captured, order.paid
+const razorpayWebhook = async (req, res) => {
+  // Always respond 200 quickly — Razorpay retries on non-200 for up to 24h
+  res.status(200).json({ received: true });
+
+  try {
+    const signature = req.headers['x-razorpay-signature'];
+    const rawBody   = req.body; // Buffer — express.raw() gives us this
+
+    if (!signature || !Buffer.isBuffer(rawBody)) {
+      console.warn('[Webhook] Missing signature or raw body');
+      return;
+    }
+
+    // Verify HMAC-SHA256 with webhook secret (different from key_secret)
+    const expected    = crypto.createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET || '')
+      .update(rawBody).digest('hex');
+    const expectedBuf = Buffer.from(expected);
+    const sigBuf      = Buffer.from(signature);
+    if (expectedBuf.length !== sigBuf.length || !crypto.timingSafeEqual(expectedBuf, sigBuf)) {
+      console.warn('[Webhook] Invalid signature — ignoring');
+      return;
+    }
+
+    const event     = JSON.parse(rawBody.toString());
+    const eventType = event.event;
+
+    // Handle both payment.captured and order.paid
+    if (eventType !== 'payment.captured' && eventType !== 'order.paid') return;
+
+    const orderId = event.payload?.payment?.entity?.order_id
+      || event.payload?.order?.entity?.id;
+    if (!orderId) { console.warn('[Webhook] No orderId in event', eventType); return; }
+
+    const payment = await Payment.findOne({ merchantTransactionId: orderId });
+    if (!payment) { console.warn('[Webhook] No payment record for order', orderId); return; }
+    if (payment.status === 'paid') return; // already processed — idempotent
+
+    payment.status           = 'paid';
+    payment.paidAt           = new Date();
+    payment.gatewayPaymentId = event.payload?.payment?.entity?.id || '';
+    payment.gatewayResponse  = event.payload;
+    payment.markModified('gatewayResponse');
+    await payment.save();
+
+    const pending = await PendingListing.findById(payment.pendingListing).populate('plan');
+    if (pending && pending.stage !== 'completed') {
+      await _convertToListing(pending, payment);
+      if (payment.coupon) {
+        await Coupon.findOneAndUpdate({ code: payment.coupon }, {
+          $inc: { usedCount: 1 },
+          ...(payment.user ? { $addToSet: { usedBy: payment.user } } : {}),
+        });
+      }
+    }
+
+    await PendingListing.findByIdAndUpdate(payment.pendingListing, {
+      $set: {
+        'paymentAttempts.$[elem].outcome':    'paid',
+        'paymentAttempts.$[elem].resolvedAt': new Date(),
+      },
+    }, { arrayFilters: [{ 'elem.txnId': orderId }] });
+
+    console.log(`[Webhook] Payment ${orderId} processed via webhook (${eventType})`);
+  } catch (err) {
+    console.error('[Webhook] Processing error:', err.message, err.stack);
+  }
+};
 
 // ── GET /api/payments/pending — admin CRM (identical to v1)
 const adminGetPendingLeads = async (req, res) => {
@@ -585,6 +676,7 @@ const markContacted = async (req, res) => {
 module.exports = {
   initiatePayment,
   paymentCallback,
+  razorpayWebhook,
   checkPaymentStatus,
   adminGetPendingLeads,
   markContacted,

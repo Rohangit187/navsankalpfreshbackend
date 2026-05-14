@@ -7,6 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { compressImage, compressAll } from '../lib/compressImage';
 import { COLORS, RADIUS, SHADOW, SHADOW_MD } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import { SkeletonList } from '../components/SkeletonCard';
@@ -157,13 +158,13 @@ export default function OwnerDashboardScreen({ navigation }) {
     if (result.canceled || !result.assets?.length) return;
     setPhotoUploading(true);
     try {
+      const compressed = await compressAll(result.assets.map(a => a.uri));
       const body = new FormData();
-      result.assets.forEach((a, i) => {
-        const ext = a.uri.split('.').pop()?.toLowerCase() || 'jpg';
+      compressed.forEach((uri, i) => {
         body.append('photos', {
-          uri:  Platform.OS === 'ios' ? a.uri.replace('file://', '') : a.uri,
-          name: `photo_${i}.${ext}`,
-          type: `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+          uri:  Platform.OS === 'ios' ? uri.replace('file://', '') : uri,
+          name: `photo_${i}.jpg`,
+          type: 'image/jpeg',
         });
       });
       const data = await api.put(`/listings/${photoModal._id}`, body, { headers: { 'Content-Type': 'multipart/form-data' } });
@@ -212,7 +213,10 @@ export default function OwnerDashboardScreen({ navigation }) {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') { Alert.alert('Permission needed', 'Allow photo library access.'); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.8 });
-    if (!result.canceled && result.assets?.[0]) setOfferImageUri(result.assets[0].uri);
+    if (!result.canceled && result.assets?.[0]) {
+      const uri = await compressImage(result.assets[0].uri);
+      setOfferImageUri(uri);
+    }
   };
 
   const saveOffer = async () => {
@@ -300,7 +304,7 @@ export default function OwnerDashboardScreen({ navigation }) {
   /* ══════════════════════════════════════════════════════════ */
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
 
       {/* ── Tab bar ─────────────────────────────────────── */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabRow}>
@@ -470,7 +474,7 @@ export default function OwnerDashboardScreen({ navigation }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.listingName} numberOfLines={1}>{l.name}</Text>
-                    <Text style={styles.listingSub} numberOfLines={1}>{l.subcategory || l.category}</Text>
+                    <Text style={styles.listingSub} numberOfLines={1}>{(l.subcategories?.[0] || l.subcategory) || l.category}</Text>
                     <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                       <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
                         <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
@@ -520,7 +524,7 @@ export default function OwnerDashboardScreen({ navigation }) {
                   <ActionBtn icon="eye-outline"      label="View"    onPress={() => navigation.navigate('ListingDetail', { id: l._id })} />
                   <ActionBtn icon="create-outline"   label="Edit"    onPress={() => navigation.navigate('ListingForm', { listing: l })} />
                   <ActionBtn icon="images-outline"   label="Photos"  onPress={() => openPhotoModal(l)} />
-                  <ActionBtn icon="pricetag-outline" label="Offer"   onPress={() => openOfferModal(l)} />
+                  {l.isApproved && <ActionBtn icon="pricetag-outline" label="Offer" onPress={() => openOfferModal(l)} />}
                   <ActionBtn icon="lock-closed-outline" label="Closed" onPress={() => openClosedModal(l)} />
                 </View>
               </View>
@@ -564,7 +568,7 @@ export default function OwnerDashboardScreen({ navigation }) {
                 <Ionicons name="close" size={22} color={COLORS.navy} />
               </TouchableOpacity>
             </View>
-            <ScrollView contentContainerStyle={{ padding: 16 }}>
+            <ScrollView contentContainerStyle={{ padding: 16 }} automaticallyAdjustKeyboardInsets={true}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
                 {(photoModal?.photos || []).map((p, idx) => (
                   <View key={p._id || idx} style={styles.photoThumb}>
@@ -607,7 +611,7 @@ export default function OwnerDashboardScreen({ navigation }) {
                 <Ionicons name="close" size={22} color={COLORS.navy} />
               </TouchableOpacity>
             </View>
-            <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }} automaticallyAdjustKeyboardInsets={true}>
               <View>
                 <Text style={styles.modalLabel}>Offer Text * (max 80 chars)</Text>
                 <TextInput
@@ -666,7 +670,7 @@ export default function OwnerDashboardScreen({ navigation }) {
                 <Ionicons name="close" size={22} color={COLORS.navy} />
               </TouchableOpacity>
             </View>
-            <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
+            <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} automaticallyAdjustKeyboardInsets={true}>
               {closedDates.map((d, i) => (
                 <View key={i} style={styles.closedDateRow}>
                   <View style={{ flex: 1, gap: 6 }}>

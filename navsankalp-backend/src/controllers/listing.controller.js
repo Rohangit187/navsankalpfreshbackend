@@ -688,6 +688,19 @@ const suggestListings = async (req, res) => {
     }
 
     // ── Step 3: Categories — only admin-active, exact first, fuzzy fallback ──
+    // Also attach matchedSubcategory so the frontend can pre-filter by subcategory
+    const attachMatchedSub = (c) => {
+      // Try full phrase first, then first query word that hits a subcategory
+      let matchedSubcategory = c.subcategories.find(s => s.toLowerCase().includes(lq)) || null
+      if (!matchedSubcategory) {
+        for (const w of qWords) {
+          const hit = c.subcategories.find(s => s.toLowerCase().includes(w))
+          if (hit) { matchedSubcategory = hit; break }
+        }
+      }
+      return { ...c, matchedSubcategory }
+    }
+
     let matchedCategories = activeCategories.filter(c =>
       c.label.toLowerCase().includes(lq) ||
       c.slug.toLowerCase().includes(lq) ||
@@ -697,17 +710,17 @@ const suggestListings = async (req, res) => {
       (qWords.length > 1 && c.subcategories.some(s =>
         qWords.some(w => s.toLowerCase().includes(w))
       ))
-    ).slice(0, 3)
+    ).map(attachMatchedSub).slice(0, 3)
 
     // If synonym resolved but not yet in matchedCategories, prepend it
     if (synonymCategory && !matchedCategories.find(c => c.slug === synonymCategory)) {
       const synCat = activeCategories.find(c => c.slug === synonymCategory)
-      if (synCat) matchedCategories = [synCat, ...matchedCategories].slice(0, 3)
+      if (synCat) matchedCategories = [attachMatchedSub(synCat), ...matchedCategories].slice(0, 3)
     }
 
     // Fuzzy category fallback if < 1 exact match (also respects active-only via catFuse)
     if (matchedCategories.length < 1) {
-      matchedCategories = await fuzzySearchCategories(q, 3)
+      matchedCategories = (await fuzzySearchCategories(q, 3)).map(attachMatchedSub)
     }
 
     // Quick total count for "See all N results" — only if there are matches

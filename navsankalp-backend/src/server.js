@@ -39,9 +39,13 @@ app.use(
   }),
 );
 
+// ── Raw body for Razorpay webhook (MUST be before express.json) ──
+// express.json() would discard the raw buffer; webhook sig verification needs it
+app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
+
 // ── Body parsing ──────────────────────────────────────────
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
 // ── Logging ───────────────────────────────────────────────
 if (process.env.NODE_ENV === "development") {

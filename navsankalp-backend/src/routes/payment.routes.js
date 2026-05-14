@@ -2,6 +2,7 @@ const router = require("express").Router();
 const {
   initiatePayment,
   paymentCallback,
+  razorpayWebhook,
   checkPaymentStatus,
   adminGetPendingLeads,
   markContacted,
@@ -27,8 +28,9 @@ router.put("/pending/:id/plan", verifyTokenOptional, selectPlan);
 router.put("/pending/:id/details", verifyTokenOptional, upload.array("photos", 10), saveListingDetails);
 
 // ── Payment ───────────────────────────────────────────────
-router.post("/initiate", verifyTokenOptional, initiatePayment); // logged-in or guest with pendingId
-router.post("/callback", paymentCallback); // Razorpay frontend callback — HMAC signature is the auth
+router.post("/initiate",  verifyTokenOptional, initiatePayment); // logged-in or guest with pendingId
+router.post("/callback",  paymentCallback);     // Razorpay frontend callback — HMAC signature is the auth
+router.post("/webhook",   razorpayWebhook);     // Razorpay server-to-server webhook — raw body, no auth middleware
 router.get("/status/:txnId", checkPaymentStatus); // frontend polls
 
 // ── Admin ─────────────────────────────────────────────────

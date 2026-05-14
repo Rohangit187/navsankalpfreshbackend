@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet, ScrollView, Alert,
-  TextInput, ActivityIndicator,
+  TextInput, ActivityIndicator, Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,7 +36,7 @@ const MenuItem = ({ icon, label, sub, onPress, danger, tint, rightBadge }) => (
 );
 
 export default function ProfileScreen({ navigation }) {
-  const { user, logout, isAdmin, isOwner, refreshUser } = useAuth();
+  const { user, token, logout, isAdmin, isOwner, refreshUser } = useAuth();
 
   const [editing,   setEditing]   = useState(false);
   const [editName,  setEditName]  = useState('');
@@ -104,31 +104,32 @@ export default function ProfileScreen({ navigation }) {
 
   if (!user) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <LinearGradient colors={['#0f1a3e', '#1B3A6B', '#2a5298']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.guestHero}>
-          <View style={styles.guestAvatarWrap}>
-            <Ionicons name="person-circle-outline" size={64} color="rgba(255,255,255,0.5)" />
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+          <LinearGradient colors={['#0f1a3e', '#1B3A6B', '#2a5298']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.guestHero}>
+            <View style={styles.guestAvatarWrap}>
+              <Ionicons name="person-circle-outline" size={64} color="rgba(255,255,255,0.5)" />
+            </View>
+            <Text style={styles.guestTitle}>Welcome to Navsankalp</Text>
+            <Text style={styles.guestSub}>Login to access your bookings, saved businesses, and more</Text>
+            <TouchableOpacity style={styles.loginBtn} onPress={() => navigation.navigate('Login')} activeOpacity={0.85}>
+              <LinearGradient colors={[COLORS.orange, '#f97316']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.loginBtnGrad}>
+                <Text style={styles.loginBtnText}>Login / Sign Up</Text>
+                <Ionicons name="arrow-forward" size={16} color={COLORS.white} />
+              </LinearGradient>
+            </TouchableOpacity>
+          </LinearGradient>
+          <View style={{ padding: 16, gap: 12 }}>
+            <View style={styles.card}>
+              <MenuItem icon="search-outline"   label="Browse Businesses" onPress={() => navigation.navigate('Search', {})} />
+              <MenuItem icon="navigate-outline" label="Find Nearby"       onPress={() => navigation.navigate('Nearby')} />
+            </View>
+            <View style={styles.card}>
+              <MenuItem icon="document-text-outline" label="Terms & Conditions" sub="Usage rules and platform policies"     onPress={() => navigation.navigate('Policy', { type: 'terms' })} />
+              <MenuItem icon="shield-outline"        label="Privacy Policy"     sub="How we collect and protect your data" onPress={() => navigation.navigate('Policy', { type: 'privacy' })} />
+            </View>
           </View>
-          <Text style={styles.guestTitle}>Welcome to Navsankalp</Text>
-          <Text style={styles.guestSub}>Login to access your bookings, saved businesses, and more</Text>
-          <TouchableOpacity style={styles.loginBtn} onPress={() => navigation.navigate('Login')} activeOpacity={0.85}>
-            <LinearGradient colors={[COLORS.orange, '#f97316']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.loginBtnGrad}>
-              <Text style={styles.loginBtnText}>Login / Sign Up</Text>
-              <Ionicons name="arrow-forward" size={16} color={COLORS.white} />
-            </LinearGradient>
-          </TouchableOpacity>
-        </LinearGradient>
-        <View style={{ padding: 16, gap: 12 }}>
-          <View style={styles.card}>
-            <MenuItem icon="search-outline"     label="Browse Businesses"  onPress={() => navigation.navigate('Search', {})} />
-            <MenuItem icon="navigate-outline"   label="Find Nearby"        onPress={() => navigation.navigate('Nearby')} />
-            <MenuItem icon="add-circle-outline" label="List Your Business" sub="Get your business discovered on Navsankalp" onPress={() => navigation.navigate('Login')} tint={COLORS.orange} />
-          </View>
-          <View style={styles.card}>
-            <MenuItem icon="document-text-outline" label="Terms & Conditions" sub="Usage rules and platform policies"     onPress={() => navigation.navigate('Policy', { type: 'terms' })} />
-            <MenuItem icon="shield-outline"        label="Privacy Policy"     sub="How we collect and protect your data" onPress={() => navigation.navigate('Policy', { type: 'privacy' })} />
-          </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -138,7 +139,7 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets={true}>
         {/* Hero */}
         <LinearGradient colors={['#0f1a3e', '#1B3A6B', '#2a5298']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <View style={styles.avatarCircle}>
@@ -245,7 +246,7 @@ export default function ProfileScreen({ navigation }) {
               <MenuItem icon="bar-chart-outline" label="My Business Dashboard" sub="Leads, bookings & analytics" onPress={() => navigation.navigate('Business')} tint={COLORS.orange} />
             )}
             {!isOwner && !isAdmin && (
-              <MenuItem icon="add-circle-outline" label="List Your Business" sub="Get discovered by thousands in Jaipur" onPress={() => navigation.navigate('ListingForm')} tint={COLORS.orange} />
+              <MenuItem icon="storefront-outline" label="List Your Business" sub="Register your business on Navsankalp" tint={COLORS.orange} onPress={() => Linking.openURL(`https://navsankalp.com/list-your-business?ns_token=${token}`)} />
             )}
           </View>
 

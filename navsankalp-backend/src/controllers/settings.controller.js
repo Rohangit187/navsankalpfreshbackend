@@ -44,7 +44,7 @@ const _bgFor = (slug) => {
 const getPublicCategories = async (req, res) => {
   try {
     const setting = await Settings.findOne({ key: 'home_categories' })
-    const cats = setting ? setting.value : []
+    const cats = setting ? setting.value : buildDefault()
     const visible = cats
       .filter(c => c.visible)
       .sort((a, b) => a.order - b.order)

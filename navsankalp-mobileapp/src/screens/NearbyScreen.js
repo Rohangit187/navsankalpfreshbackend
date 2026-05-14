@@ -178,7 +178,7 @@ export default function NearbyScreen({ navigation }) {
   // ── Denied state ────────────────────────────────────────────
   if (denied && !coords) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.center}>
           <Ionicons name="location-off-outline" size={56} color={COLORS.muted} />
           <Text style={styles.deniedTitle}>Location Access Required</Text>
@@ -234,7 +234,7 @@ export default function NearbyScreen({ navigation }) {
 
   // ── Main view ───────────────────────────────────────────────
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       <LocationRationaleModal
         visible={showRationale}
         context="nearby"
@@ -350,6 +350,7 @@ export default function NearbyScreen({ navigation }) {
           keyExtractor={i => i._id}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets={true}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

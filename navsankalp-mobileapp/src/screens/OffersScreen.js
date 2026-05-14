@@ -50,7 +50,7 @@ export default function OffersScreen({ navigation }) {
   }, [offers, sort, search]);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
       <View style={styles.header}>
         <Text style={styles.title}>🏷 Offers</Text>
         <Text style={styles.sub}>Exclusive deals from local businesses</Text>

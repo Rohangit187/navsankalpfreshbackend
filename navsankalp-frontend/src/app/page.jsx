@@ -498,8 +498,11 @@ export default function HomePage() {
                                 source: "hero",
                                 category: c.slug,
                               });
+                              const subParam = c.matchedSubcategory
+                                ? `&subcategory=${encodeURIComponent(c.matchedSubcategory)}`
+                                : "";
                               router.push(
-                                `/search?category=${c.slug}&city=${encodeURIComponent(city)}`,
+                                `/search?category=${c.slug}&city=${encodeURIComponent(city)}${subParam}`,
                               );
                             }}
                           >

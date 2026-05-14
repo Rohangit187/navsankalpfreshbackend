@@ -44,6 +44,7 @@ export default function SearchPage() {
   const q        = params.get("q") || "";
   const urlCity  = params.get("city") || "";
   const urlCat   = params.get("category") || "";
+  const urlSub   = params.get("subcategory") || "";
 
   const [city, setCity] = useState(urlCity || "Jaipur");
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function SearchPage() {
   // Category / subcategory filter
   const [categories, setCategories]         = useState([]);
   const [selCategory, setSelCategory]       = useState(urlCat);   // slug
-  const [selSubcategory, setSelSubcategory] = useState("");
+  const [selSubcategory, setSelSubcategory] = useState(urlSub);
   const [showAllSubs, setShowAllSubs]       = useState(false);
 
   // Area search
@@ -106,8 +107,9 @@ export default function SearchPage() {
     api.get("/categories/settings").then((d) => setCategories(d.categories || [])).catch(() => {});
   }, []);
 
-  // Sync url category param on mount
+  // Sync url category/subcategory params on mount
   useEffect(() => { setSelCategory(urlCat); }, [urlCat]);
+  useEffect(() => { setSelSubcategory(urlSub); }, [urlSub]);
 
   const currentCatObj = categories.find((c) => c.slug === selCategory);
   const subcategories = currentCatObj?.subcategories || [];

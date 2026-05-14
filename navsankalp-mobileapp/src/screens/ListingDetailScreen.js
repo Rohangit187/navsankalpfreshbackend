@@ -73,6 +73,10 @@ export default function ListingDetailScreen({ route, navigation }) {
   const [refreshing, setRefreshing]         = useState(false);
   const [saved, setSaved]                   = useState(false);
   const [saving, setSaving]                 = useState(false);
+  const [replyingTo, setReplyingTo]         = useState(null);
+  const [replyText, setReplyText]           = useState('');
+  const [replySending, setReplySending]     = useState(false);
+  const [coordsCopied, setCoordsCopied]     = useState(false);
 
   // Gallery
   const [galleryOpen, setGalleryOpen]   = useState(false);
@@ -87,6 +91,7 @@ export default function ListingDetailScreen({ route, navigation }) {
 
   useEffect(() => { fetchListing(); }, [id]);
   useEffect(() => { if (tab === 'reviews') fetchReviews(); }, [tab]);
+  useEffect(() => { if (reviews.length > 0) fetchReviews(); }, [reviewSort]);
   useEffect(() => {
     if (!listing) return;
     navigation.setOptions({
@@ -106,6 +111,7 @@ export default function ListingDetailScreen({ route, navigation }) {
       navigation.setOptions({ title: data.name });
       addRecentlyViewed(data);
       api.post(`/listings/${id}/track`, { type: 'view' }).catch(() => {});
+      if (data.reviewCount > 0) fetchReviews();
     } catch (_) {}
     setLoading(false);
   };
@@ -138,9 +144,32 @@ export default function ListingDetailScreen({ route, navigation }) {
     Toast.show({ type: 'success', text1: 'Phone number copied!', visibilityTime: 1500, position: 'bottom' });
   };
 
+  const copyCoords = async () => {
+    const [lng, lat] = listing?.location?.coordinates || [];
+    if (!lat || !lng) return;
+    await Clipboard.setStringAsync(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+    setCoordsCopied(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setTimeout(() => setCoordsCopied(false), 2000);
+  };
+
+  const handleReply = async (reviewId) => {
+    if (!replyText.trim()) return;
+    setReplySending(true);
+    try {
+      await api.put(`/reviews/${reviewId}/reply`, { text: replyText.trim() });
+      setReviews(prev => prev.map(r =>
+        r._id === reviewId ? { ...r, ownerReply: { text: replyText.trim(), repliedAt: new Date() } } : r
+      ));
+      setReplyingTo(null);
+      setReplyText('');
+    } catch (e) { Alert.alert('Error', e.message); }
+    setReplySending(false);
+  };
+
   const fetchReviews = async () => {
     try {
-      const data = await api.get(`/listings/${id}/reviews`, { params: { limit: 50 } });
+      const data = await api.get(`/listings/${id}/reviews`, { params: { limit: 50, sort: reviewSort } });
       setReviews(data.reviews || []);
     } catch (_) {}
   };
@@ -190,6 +219,7 @@ export default function ListingDetailScreen({ route, navigation }) {
       const res = await api.post(`/listings/${id}/reviews`, { rating: reviewRating, text: reviewText });
       setReviews(prev => [res.review, ...prev]);
       setReviewRating(0); setReviewText(''); setShowReviewForm(false);
+      fetchListing();
       Alert.alert('Thanks!', 'Your review was submitted.');
     } catch (e) { Alert.alert('Error', e.message); }
     setSubmitting(false);
@@ -201,6 +231,7 @@ export default function ListingDetailScreen({ route, navigation }) {
   const col        = BIZ_COLORS[(listing.name?.charCodeAt(0) || 0) % BIZ_COLORS.length];
   const initial    = listing.name?.charAt(0)?.toUpperCase() || '?';
   const openStatus = getOpenStatus(listing.hours);
+  const isOwner    = !!(user && String(user._id) === String(listing.owner?._id || listing.owner));
   const displayPhone = user ? (listing.phone || 'Call Now') : maskPhone(listing.phone);
   const fullAddress  = [listing.address?.line1, listing.address?.line2, listing.address?.city, listing.address?.pincode].filter(Boolean).join(', ');
   const displayAddress = user ? fullAddress : `${listing.address?.city || 'Jaipur'} · 🔒 Login to view full address`;
@@ -241,7 +272,7 @@ export default function ListingDetailScreen({ route, navigation }) {
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbStrip} contentContainerStyle={styles.thumbRow}>
                 {photos.map((p, i) => (
                   <TouchableOpacity key={i} onPress={() => { setGalleryIndex(i); setGalleryOpen(true); }}
-                    style={[styles.thumb, i === 0 && styles.thumbActive]}>
+                    style={styles.thumb}>
                     <Image source={{ uri: p.url }} style={StyleSheet.absoluteFill} contentFit="cover" />
                   </TouchableOpacity>
                 ))}
@@ -332,6 +363,32 @@ export default function ListingDetailScreen({ route, navigation }) {
                   </View>
                 </View>
               )}
+              {(listing.location?.coordinates?.length === 2 || listing.googleMapLink) && (
+                <View style={styles.infoRow}>
+                  <Text style={styles.infoIcon}>🗺</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.infoLabel}>Navigate</Text>
+                    {user ? (
+                      <View style={styles.navBtns}>
+                        <TouchableOpacity style={styles.navDirBtn} onPress={directions}>
+                          <Ionicons name="navigate" size={11} color={COLORS.white} />
+                          <Text style={styles.navDirText}>Get Directions</Text>
+                        </TouchableOpacity>
+                        {listing.location?.coordinates?.length === 2 && (
+                          <TouchableOpacity style={[styles.navCopyBtn, coordsCopied && styles.navCopyBtnDone]} onPress={copyCoords}>
+                            <Ionicons name={coordsCopied ? 'checkmark' : 'copy-outline'} size={11} color={coordsCopied ? COLORS.white : COLORS.navy} />
+                            <Text style={[styles.navCopyText, coordsCopied && { color: COLORS.white }]}>{coordsCopied ? 'Copied!' : 'Copy Coords'}</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    ) : (
+                      <TouchableOpacity onPress={() => gate('Login to get directions', () => {})}>
+                        <Text style={[styles.infoVal, { color: COLORS.muted, fontStyle: 'italic' }]}>🔒 Login to get directions</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              )}
               {listing.phone && (
                 <View style={styles.infoRow}>
                   <Text style={styles.infoIcon}>📞</Text>
@@ -364,9 +421,13 @@ export default function ListingDetailScreen({ route, navigation }) {
                   <Text style={styles.infoIcon}>✉️</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.infoLabel}>Email</Text>
-                    <TouchableOpacity onPress={() => Linking.openURL(`mailto:${listing.email}`)}>
-                      <Text style={[styles.infoVal, { color: COLORS.orange }]}>{listing.email}</Text>
-                    </TouchableOpacity>
+                    {user ? (
+                      <TouchableOpacity onPress={() => Linking.openURL(`mailto:${listing.email}`)}>
+                        <Text style={[styles.infoVal, { color: COLORS.orange }]}>{listing.email}</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Text style={[styles.infoVal, { color: COLORS.muted, fontStyle: 'italic' }]}>🔒 Login to view email</Text>
+                    )}
                   </View>
                 </View>
               )}
@@ -495,16 +556,12 @@ export default function ListingDetailScreen({ route, navigation }) {
             )}
 
             {/* Review list */}
-            <TouchableOpacity onPress={() => { setTab('reviews'); if (reviews.length === 0) fetchReviews(); }}>
+            <TouchableOpacity onPress={() => { if (reviews.length === 0) fetchReviews(); }}>
               {reviews.length === 0 && !showReviewForm && (
-                <Text style={styles.noReviews}>No reviews yet. Be the first! Tap here to load.</Text>
+                <Text style={styles.noReviews}>No reviews yet. Be the first!</Text>
               )}
             </TouchableOpacity>
-            {[...reviews].sort((a, b) => {
-              if (reviewSort === 'highest') return b.rating - a.rating;
-              if (reviewSort === 'lowest')  return a.rating - b.rating;
-              return new Date(b.createdAt) - new Date(a.createdAt);
-            }).map((r, i) => (
+            {reviews.map((r, i) => (
               <View key={r._id} style={styles.reviewCard}>
                 <View style={styles.reviewHeader}>
                   <View style={[styles.reviewAvatar, { backgroundColor: BIZ_COLORS[i % BIZ_COLORS.length] }]}>
@@ -514,16 +571,55 @@ export default function ListingDetailScreen({ route, navigation }) {
                     <Text style={styles.reviewerName}>{r.user?.name || 'User'}</Text>
                     <Text style={styles.reviewDate}>
                       {new Date(r.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                      {'  '}
-                      <Text style={{ color: '#f59e0b' }}>{'★'.repeat(r.rating)}</Text>
                     </Text>
+                  </View>
+                  <View style={styles.reviewRatingBadge}>
+                    <Text style={styles.reviewRatingText}>★ {r.rating}</Text>
                   </View>
                 </View>
                 {r.text ? <Text style={styles.reviewText}>{r.text}</Text> : null}
                 {r.ownerReply?.text && (
                   <View style={styles.ownerReply}>
-                    <Text style={styles.ownerReplyLabel}>🏢 Owner replied:</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={styles.ownerReplyLabel}>🏢 Owner replied:</Text>
+                      {isOwner && (
+                        <TouchableOpacity onPress={() => { setReplyingTo(r._id); setReplyText(r.ownerReply.text); }}>
+                          <Text style={styles.editReplyBtn}>Edit</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                     <Text style={styles.ownerReplyText}>{r.ownerReply.text}</Text>
+                  </View>
+                )}
+                {isOwner && !r.ownerReply?.text && (
+                  <TouchableOpacity style={styles.replyBtn} onPress={() => { setReplyingTo(r._id); setReplyText(''); }}>
+                    <Text style={styles.replyBtnText}>💬 Reply as Owner</Text>
+                  </TouchableOpacity>
+                )}
+                {replyingTo === r._id && (
+                  <View style={styles.replyForm}>
+                    <TextInput
+                      style={styles.replyInput}
+                      placeholder="Write your reply…"
+                      placeholderTextColor={COLORS.muted}
+                      value={replyText}
+                      onChangeText={setReplyText}
+                      multiline
+                      textAlignVertical="top"
+                      autoFocus
+                    />
+                    <View style={styles.replyActions}>
+                      <TouchableOpacity style={styles.replyCancelBtn} onPress={() => { setReplyingTo(null); setReplyText(''); }}>
+                        <Text style={styles.replyCancelText}>Cancel</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.replySubmitBtn, (!replyText.trim() || replySending) && { opacity: 0.5 }]}
+                        onPress={() => handleReply(r._id)}
+                        disabled={replySending || !replyText.trim()}
+                      >
+                        <Text style={styles.replySubmitText}>{replySending ? 'Posting…' : 'Post Reply'}</Text>
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 )}
               </View>
@@ -546,10 +642,10 @@ export default function ListingDetailScreen({ route, navigation }) {
             <Ionicons name="chevron-forward" size={32} color={COLORS.white} />
           </TouchableOpacity>
           <Text style={styles.lightboxCounter}>{galleryIndex + 1} / {photos.length}</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbsRow} contentContainerStyle={{ gap: 8, padding: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.lbThumbsRow} contentContainerStyle={{ gap: 8, padding: 8 }}>
             {photos.map((p, i) => (
               <TouchableOpacity key={i} onPress={() => setGalleryIndex(i)}>
-                <Image source={{ uri: p.url }} style={[styles.thumb, i === galleryIndex && styles.thumbActive]} />
+                <Image source={{ uri: p.url }} style={[styles.lbThumb, i === galleryIndex && styles.lbThumbActive]} contentFit="cover" />
               </TouchableOpacity>
             ))}
           </ScrollView>
@@ -560,7 +656,7 @@ export default function ListingDetailScreen({ route, navigation }) {
       <Modal visible={showQuote} transparent animationType="slide">
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Get a Free Quote</Text>
+            <Text style={styles.modalTitle}>Get a Quote</Text>
             <TextInput style={styles.modalInput} placeholder="Your name *" placeholderTextColor={COLORS.muted} value={quoteName} onChangeText={setQuoteName} />
             <TextInput style={styles.modalInput} placeholder="Phone number *" placeholderTextColor={COLORS.muted} value={quotePhone} onChangeText={setQuotePhone} keyboardType="phone-pad" />
             <TextInput style={[styles.modalInput, { minHeight: 70, textAlignVertical: 'top' }]} placeholder="Message (optional)" placeholderTextColor={COLORS.muted} value={quoteMsg} onChangeText={setQuoteMsg} multiline />
@@ -697,10 +793,30 @@ const styles = StyleSheet.create({
   reviewAvatarText: { color: COLORS.white, fontWeight: '800', fontSize: 15 },
   reviewerName:{ fontSize: 13, fontWeight: '700', color: COLORS.navy },
   reviewDate:  { fontSize: 11, color: COLORS.muted, marginTop: 1 },
+  reviewRatingBadge: { backgroundColor: '#16a34a', borderRadius: RADIUS.full, paddingHorizontal: 9, paddingVertical: 4 },
+  reviewRatingText:  { color: COLORS.white, fontSize: 12, fontWeight: '800' },
   reviewText:  { fontSize: 13, color: COLORS.subtext, lineHeight: 19 },
   ownerReply:  { backgroundColor: '#f8f9fb', borderRadius: RADIUS.sm, padding: 10, marginTop: 8, borderLeftWidth: 3, borderLeftColor: COLORS.navy },
   ownerReplyLabel: { fontSize: 11, fontWeight: '700', color: COLORS.navy, marginBottom: 3 },
   ownerReplyText:  { fontSize: 12, color: COLORS.subtext },
+  editReplyBtn:    { fontSize: 11, color: COLORS.orange, fontWeight: '700' },
+  replyBtn:        { marginTop: 8, alignSelf: 'flex-start', borderWidth: 1, borderColor: COLORS.navy, borderRadius: RADIUS.sm, paddingHorizontal: 10, paddingVertical: 5 },
+  replyBtnText:    { fontSize: 11, color: COLORS.navy, fontWeight: '700' },
+  replyForm:       { marginTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 10 },
+  replyInput:      { backgroundColor: '#f8f9fb', borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border, padding: 10, fontSize: 13, color: COLORS.text, minHeight: 70 },
+  replyActions:    { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 8 },
+  replyCancelBtn:  { paddingHorizontal: 14, paddingVertical: 7, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border },
+  replyCancelText: { fontSize: 12, color: COLORS.muted, fontWeight: '600' },
+  replySubmitBtn:  { paddingHorizontal: 14, paddingVertical: 7, borderRadius: RADIUS.sm, backgroundColor: COLORS.navy },
+  replySubmitText: { fontSize: 12, color: COLORS.white, fontWeight: '700' },
+
+  // Navigate section
+  navBtns:      { flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' },
+  navDirBtn:    { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: COLORS.orange, borderRadius: RADIUS.sm, paddingHorizontal: 11, paddingVertical: 6 },
+  navDirText:   { fontSize: 11, fontWeight: '700', color: COLORS.white },
+  navCopyBtn:   { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border, backgroundColor: '#f5f5f5', paddingHorizontal: 11, paddingVertical: 6 },
+  navCopyBtnDone: { backgroundColor: '#16a34a', borderColor: '#16a34a' },
+  navCopyText:  { fontSize: 11, fontWeight: '600', color: COLORS.navy },
 
   // Gallery
   lightbox:    { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)', justifyContent: 'center' },
@@ -709,9 +825,9 @@ const styles = StyleSheet.create({
   lightboxNext: { position: 'absolute', right: 12, top: '45%', zIndex: 10 },
   lightboxImg:  { width: W, height: W, alignSelf: 'center' },
   lightboxCounter: { position: 'absolute', top: 55, alignSelf: 'center', color: COLORS.white, fontWeight: '600' },
-  thumbsRow:   { position: 'absolute', bottom: 40, left: 0, right: 0 },
-  thumb:       { width: 56, height: 56, borderRadius: RADIUS.xs, opacity: 0.6 },
-  thumbActive: { opacity: 1, borderWidth: 2, borderColor: COLORS.white },
+  lbThumbsRow:  { position: 'absolute', bottom: 40, left: 0, right: 0 },
+  lbThumb:      { width: 56, height: 56, borderRadius: RADIUS.xs, opacity: 0.6, overflow: 'hidden' },
+  lbThumbActive:{ opacity: 1, borderWidth: 2, borderColor: COLORS.white },
 
   // Quote modal
   modalBg:     { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },

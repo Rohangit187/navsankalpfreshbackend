@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, ActivityIndicator, Alert,
-  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -212,9 +211,8 @@ export default function LoginScreen({ navigation }) {
         : isSignup ? 'Sign up with your email address' : 'Welcome back!';
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={true}>
 
         {/* Logo hero */}
         <LinearGradient colors={['#1a2472', '#4a1fa8']} style={styles.logoBox}>
@@ -271,7 +269,7 @@ export default function LoginScreen({ navigation }) {
 
               {otpStep === 'profile' && (
                 <>
-                  <View style={styles.newBadge}><Text style={styles.newBadgeText}>🎉 Welcome! Create your free account</Text></View>
+                  <View style={styles.newBadge}><Text style={styles.newBadgeText}>🎉 Welcome! Create your account</Text></View>
                   <InputField label="Your Full Name *" placeholder="e.g. Rahul Sharma" value={name} onChangeText={setName} />
                   <InputField label="Mobile Number *" placeholder="10-digit mobile number" value={phone}
                     onChangeText={t => setPhone(t.replace(/\D/g, '').slice(0, 10))} keyboardType="phone-pad" />
@@ -368,7 +366,6 @@ export default function LoginScreen({ navigation }) {
         </View>
       </ScrollView>
     </SafeAreaView>
-    </KeyboardAvoidingView>
   );
 }
 

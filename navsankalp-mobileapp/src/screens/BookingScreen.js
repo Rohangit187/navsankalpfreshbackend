@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, ActivityIndicator, Alert,
-  KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,11 +12,55 @@ import { COLORS, RADIUS, SHADOW_MD } from '../theme';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 
-const TIME_SLOTS = [
+const DEFAULT_SLOTS = [
   '9:00 AM','9:30 AM','10:00 AM','10:30 AM','11:00 AM','11:30 AM',
   '12:00 PM','12:30 PM','1:00 PM','1:30 PM','2:00 PM','2:30 PM',
   '3:00 PM','3:30 PM','4:00 PM','4:30 PM','5:00 PM','5:30 PM','6:00 PM',
 ];
+
+const DAYS_KEY = ['sun','mon','tue','wed','thu','fri','sat'];
+
+function toMins(t) {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function minsToLabel(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+  return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
+}
+
+function shiftSlots(open, close) {
+  const slots = [];
+  const end = toMins(close);
+  for (let t = toMins(open); t < end; t += 30) slots.push(minsToLabel(t));
+  return slots;
+}
+
+function getSlotsForDate(hours, closedDates, dateIso) {
+  if (!dateIso) return DEFAULT_SLOTS;
+  if (closedDates?.includes(dateIso)) return [];
+  if (!hours) return DEFAULT_SLOTS;
+  const dayKey = DAYS_KEY[new Date(dateIso + 'T00:00:00').getDay()];
+  const h = hours[dayKey];
+  if (!h) return DEFAULT_SLOTS;
+  if (h.closed) return [];
+  if (!h.open || !h.close) return DEFAULT_SLOTS;
+  const slots = shiftSlots(h.open, h.close);
+  if (h.open2 && h.close2) slots.push(...shiftSlots(h.open2, h.close2));
+  return slots;
+}
+
+function isDayClosed(hours, closedDates, dateIso) {
+  if (!dateIso) return false;
+  if (closedDates?.includes(dateIso)) return true;
+  if (!hours) return false;
+  const dayKey = DAYS_KEY[new Date(dateIso + 'T00:00:00').getDay()];
+  return hours[dayKey]?.closed === true;
+}
 
 const DATE_SLOTS = Array.from({ length: 14 }, (_, i) => {
   const d = new Date();
@@ -46,6 +89,7 @@ export default function BookingScreen({ route, navigation }) {
   const pickDate = (iso) => {
     Haptics.selectionAsync();
     setDate(iso);
+    setTime('');
   };
 
   const pickTime = (t) => {
@@ -78,11 +122,12 @@ export default function BookingScreen({ route, navigation }) {
   };
 
   const selectedDate = DATE_SLOTS.find(d => d.iso === date);
+  const timeSlots    = getSlotsForDate(listing.hours, listing.closedDates, date);
+  const dayClosed    = isDayClosed(listing.hours, listing.closedDates, date);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <SafeAreaView style={styles.safe}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets={true}>
 
         {/* Business header */}
         <LinearGradient colors={['#0f1a3e', '#1B3A6B', '#2a5298']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.header}>
@@ -147,9 +192,10 @@ export default function BookingScreen({ route, navigation }) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.dateRow}>
               {DATE_SLOTS.map(d => {
-                const active = date === d.iso;
+                const active  = date === d.iso;
+                const closed  = isDayClosed(listing.hours, listing.closedDates, d.iso);
                 return (
-                  <TouchableOpacity key={d.iso} onPress={() => pickDate(d.iso)} activeOpacity={0.8}>
+                  <TouchableOpacity key={d.iso} onPress={() => !closed && pickDate(d.iso)} activeOpacity={closed ? 1 : 0.8}>
                     {active ? (
                       <LinearGradient colors={[COLORS.navy, '#2a5298']} style={[styles.dateChip, styles.dateChipActive]}>
                         <Text style={[styles.dateDay, styles.dateActiveText]}>{d.day}</Text>
@@ -157,10 +203,11 @@ export default function BookingScreen({ route, navigation }) {
                         <Text style={[styles.dateMon, styles.dateActiveText]}>{d.month}</Text>
                       </LinearGradient>
                     ) : (
-                      <View style={styles.dateChip}>
-                        <Text style={styles.dateDay}>{d.day}</Text>
-                        <Text style={styles.dateNum}>{d.date}</Text>
-                        <Text style={styles.dateMon}>{d.month}</Text>
+                      <View style={[styles.dateChip, closed && styles.dateChipClosed]}>
+                        <Text style={[styles.dateDay, closed && styles.dateClosedText]}>{d.day}</Text>
+                        <Text style={[styles.dateNum, closed && styles.dateClosedText]}>{d.date}</Text>
+                        <Text style={[styles.dateMon, closed && styles.dateClosedText]}>{d.month}</Text>
+                        {closed && <Text style={styles.dateClosedLabel}>Closed</Text>}
                       </View>
                     )}
                   </TouchableOpacity>
@@ -185,24 +232,41 @@ export default function BookingScreen({ route, navigation }) {
               </View>
             )}
           </View>
-          <View style={styles.timeGrid}>
-            {TIME_SLOTS.map(t => {
-              const active = time === t;
-              return (
-                <TouchableOpacity key={t} onPress={() => pickTime(t)} activeOpacity={0.8} style={styles.timeChipWrap}>
-                  {active ? (
-                    <LinearGradient colors={[COLORS.orange, '#f97316']} style={styles.timeChipActive}>
-                      <Text style={styles.timeTextActive}>{t}</Text>
-                    </LinearGradient>
-                  ) : (
-                    <View style={styles.timeChip}>
-                      <Text style={styles.timeText}>{t}</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          {!date ? (
+            <View style={styles.timeEmptyWrap}>
+              <Ionicons name="calendar-outline" size={28} color={COLORS.muted} />
+              <Text style={styles.timeEmptyText}>Select a date to see available slots</Text>
+            </View>
+          ) : dayClosed ? (
+            <View style={styles.timeEmptyWrap}>
+              <Ionicons name="close-circle-outline" size={28} color={COLORS.red} />
+              <Text style={[styles.timeEmptyText, { color: COLORS.red }]}>Business is closed on this day</Text>
+            </View>
+          ) : timeSlots.length === 0 ? (
+            <View style={styles.timeEmptyWrap}>
+              <Ionicons name="time-outline" size={28} color={COLORS.muted} />
+              <Text style={styles.timeEmptyText}>No slots available for this day</Text>
+            </View>
+          ) : (
+            <View style={styles.timeGrid}>
+              {timeSlots.map(t => {
+                const active = time === t;
+                return (
+                  <TouchableOpacity key={t} onPress={() => pickTime(t)} activeOpacity={0.8} style={styles.timeChipWrap}>
+                    {active ? (
+                      <LinearGradient colors={[COLORS.orange, '#f97316']} style={styles.timeChipActive}>
+                        <Text style={styles.timeTextActive}>{t}</Text>
+                      </LinearGradient>
+                    ) : (
+                      <View style={styles.timeChip}>
+                        <Text style={styles.timeText}>{t}</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
         </View>
 
         {/* Optional fields */}
@@ -272,7 +336,6 @@ export default function BookingScreen({ route, navigation }) {
 
       </ScrollView>
     </SafeAreaView>
-    </KeyboardAvoidingView>
   );
 }
 
@@ -304,10 +367,16 @@ const styles = StyleSheet.create({
   dateRow:         { flexDirection: 'row', gap: 9, paddingBottom: 4 },
   dateChip:        { alignItems: 'center', paddingHorizontal: 13, paddingVertical: 12, borderRadius: RADIUS.md, backgroundColor: COLORS.bg, borderWidth: 1.5, borderColor: COLORS.border, minWidth: 62 },
   dateChipActive:  { borderWidth: 0 },
+  dateChipClosed:  { backgroundColor: '#f9fafb', borderColor: '#e5e7eb', opacity: 0.55 },
   dateDay:         { fontSize: 10, color: COLORS.muted, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
   dateNum:         { fontSize: 24, fontWeight: '900', color: COLORS.navy, marginVertical: 2 },
   dateMon:         { fontSize: 10, color: COLORS.muted, fontWeight: '600' },
   dateActiveText:  { color: COLORS.white },
+  dateClosedText:  { color: '#d1d5db' },
+  dateClosedLabel: { fontSize: 8, color: '#ef4444', fontWeight: '700', textTransform: 'uppercase', marginTop: 1 },
+
+  timeEmptyWrap:  { alignItems: 'center', paddingVertical: 28, gap: 8 },
+  timeEmptyText:  { fontSize: 13, color: COLORS.muted, fontWeight: '600', textAlign: 'center' },
 
   timeGrid:       { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   timeChipWrap:   {},

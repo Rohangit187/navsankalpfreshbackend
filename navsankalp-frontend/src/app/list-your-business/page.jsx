@@ -9,6 +9,31 @@ import LoginModal from "@/components/auth/LoginModal";
 
 const LocationPicker = dynamic(() => import("@/components/map/LocationPicker"), { ssr: false });
 
+// Compress a File to max 1200px / 80% JPEG before upload (~100–300 KB per photo)
+async function compressImage(file) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const MAX = 1200;
+      let { width, height } = img;
+      if (width > MAX || height > MAX) {
+        if (width > height) { height = Math.round(height * MAX / width); width = MAX; }
+        else                { width  = Math.round(width  * MAX / height); height = MAX; }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width; canvas.height = height;
+      canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(blob => resolve(new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" })), "image/jpeg", 0.82);
+    };
+    img.src = url;
+  });
+}
+async function compressAll(files) {
+  return Promise.all(Array.from(files).map(compressImage));
+}
+
 // Steps: 1=Plan  2=Details  3=Checkout
 const STEPS_META = [
   { num:1, label:"Plan"    },
@@ -94,6 +119,7 @@ export default function ListYourBusinessPage() {
   const [paying, setPaying]     = useState(false);
   const [paymentAborted, setPaymentAborted] = useState(false);
   const [abortedTxnId, setAbortedTxnId]     = useState(null);
+  const paymentHandled = useRef(false); // true once Razorpay handler fires — blocks ondismiss cancel toast
 
   const [loading, setLoading]   = useState(false);
 
@@ -334,8 +360,9 @@ export default function ListYourBusinessPage() {
         order_id: data.orderId,
         name:     'Navsankalp',
         description: selectedPlan.name,
+        image:    'https://navsankalp.com/logo.jpeg',
         prefill:  data.prefill || {},
-        theme:    { color: '#ff6b00' },
+        theme:    { color: '#1B3A6B' },
         config: {
           display: {
             blocks: {
@@ -348,22 +375,31 @@ export default function ListYourBusinessPage() {
           },
         },
         handler: async (response) => {
-          try {
-            await api.post('/payments/callback', {
-              razorpay_order_id:   response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature:  response.razorpay_signature,
-            });
-            toast.success("Payment successful! Redirecting...");
-            SS.clear();
-            window.location.href = `/payment-status?txn=${data.orderId}&status=success`;
-          } catch (err) {
-            toast.error(err.message || "Payment verification failed. Contact support.");
-            setPaying(false);
+          paymentHandled.current = true;
+          // Retry callback up to 3 times — payment is confirmed by Razorpay so we must not give up
+          let callbackOk = false;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              await api.post('/payments/callback', {
+                razorpay_order_id:   response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature:  response.razorpay_signature,
+              });
+              callbackOk = true;
+              break;
+            } catch (_) {
+              if (attempt < 2) await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+            }
           }
+          // Always redirect to status page — it will cross-check with Razorpay API and recover
+          // even if our callback failed (payment_status polls razorpay.orders.fetch)
+          if (callbackOk) toast.success("Payment received! Verifying…");
+          SS.clear();
+          window.location.href = `/payment-status?txn=${data.orderId}`;
         },
         modal: {
           ondismiss: () => {
+            if (paymentHandled.current) return; // handler already fired — not a real cancel
             toast.error("Payment cancelled. You can retry anytime.");
             setPaying(false);
           },
@@ -540,7 +576,7 @@ export default function ListYourBusinessPage() {
 
             <div className={styles.fg}>
               <label className={styles.label}>Services / Tags <span className={styles.hint}>(comma separated)</span></label>
-              <input className={styles.input} placeholder="e.g. AC Repair, Emergency Service"
+              <input className={styles.input} placeholder="Write Your Concern"
                 value={form.tags} onChange={e => upd("tags", e.target.value)} />
             </div>
 
@@ -750,7 +786,7 @@ export default function ListYourBusinessPage() {
             {photos.length === 0 ? (
               <label className={styles.photoUpload}>
                 <input type="file" accept="image/*" multiple style={{ display:"none" }}
-                  onChange={e => setPhotos(Array.from(e.target.files).slice(0,10))} />
+                  onChange={async e => setPhotos((await compressAll(e.target.files)).slice(0,10))} />
                 <div className={styles.photoPlaceholder}>
                   <span style={{ fontSize:32 }}>📷</span>
                   <span>Click to upload photos</span>
@@ -769,7 +805,7 @@ export default function ListYourBusinessPage() {
                 {photos.length < 10 && (
                   <label className={styles.photoAddMore}>
                     <input type="file" accept="image/*" multiple style={{ display:"none" }}
-                      onChange={e => { const f=Array.from(e.target.files); setPhotos(p => [...p,...f].slice(0,10)); }} />
+                      onChange={async e => { const f = await compressAll(e.target.files); setPhotos(p => [...p,...f].slice(0,10)); }} />
                     <span style={{ fontSize:24 }}>+</span>
                   </label>
                 )}

@@ -96,7 +96,7 @@ export default function MyBookingsScreen({ navigation, route }) {
 
   if (!user) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={['bottom']}>
         <View style={styles.center}>
           <View style={styles.emptyIcon}><Text style={{ fontSize: 36 }}>📋</Text></View>
           <Text style={styles.emptyTitle}>Login to see your bookings</Text>
@@ -294,7 +294,7 @@ export default function MyBookingsScreen({ navigation, route }) {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.bizName} numberOfLines={1}>{l.name}</Text>
-                      <Text style={styles.bizSub}>{[l.subcategory, l.address?.city].filter(Boolean).join(' · ')}</Text>
+                      <Text style={styles.bizSub}>{[(l.subcategories?.[0] || l.subcategory), l.address?.city].filter(Boolean).join(' · ')}</Text>
                       {l.rating > 0 && (
                         <View style={styles.savedRatingRow}>
                           <Text style={styles.savedRating}>★ {l.rating?.toFixed(1)}</Text>
